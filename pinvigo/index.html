@@ -554,6 +554,101 @@ body.is-private #bar{grid-template-columns:repeat(2,minmax(0,1fr))}
 
 /* ===== sub-panels must open ABOVE the members panel (Share / Guide / Support ...) ===== */
 #p-share,#p-about,#p-support,#p-legal,#p-listen,#p-map-edit,#p-call-pick,#p-actions,#p-child,.panel:not([id]){z-index:1200}
+
+
+/* ===== Cross-browser mobile viewport + full-screen chat ===== */
+:root {
+  --pinvigo-vh: 100dvh;
+  --pinvigo-vtop: 0px;
+}
+@supports not (height: 100dvh) {
+  :root { --pinvigo-vh: 100vh; }
+}
+html, body {
+  min-height: 0;
+  -webkit-overflow-scrolling: touch;
+}
+body {
+  height: var(--pinvigo-vh);
+  min-height: var(--pinvigo-vh);
+  max-height: var(--pinvigo-vh);
+}
+.panel {
+  top: var(--pinvigo-vtop);
+  left: 0;
+  right: 0;
+  height: var(--pinvigo-vh);
+  min-height: 0;
+  max-height: var(--pinvigo-vh);
+  overflow: hidden;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+#p-chat {
+  display: none;
+  flex-direction: column;
+  min-height: 0;
+  height: var(--pinvigo-vh);
+  max-height: var(--pinvigo-vh);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+#p-chat.open { display: flex; }
+#p-chat .ch-head,
+#p-chat #chat-lock,
+#p-chat .p2p-note,
+#p-chat #chat-targets,
+#p-chat #chips,
+#p-chat .composer {
+  flex: 0 0 auto;
+}
+#p-chat #msgs {
+  flex: 1 1 0%;
+  min-height: 0;
+  height: 0;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scroll-padding-bottom: 12px;
+}
+#p-chat .composer {
+  position: relative;
+  z-index: 2;
+  padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+}
+#p-chat .cmp-row {
+  width: 100%;
+  min-width: 0;
+}
+#p-chat #ci {
+  min-width: 0;
+  max-width: 100%;
+  font-size: 16px; /* prevents automatic zoom on iOS */
+  -webkit-appearance: none;
+  appearance: none;
+}
+#p-chat button,
+#p-chat .cmp-ic {
+  touch-action: manipulation;
+}
+@media (max-width: 520px) {
+  #p-chat .ch-head { gap: 5px; padding-left: 8px; padding-right: 8px; }
+  #p-chat .ch-back { width: 34px; }
+  #p-chat .ch-avatar { width: 36px; height: 36px; font-size: 1.05rem; }
+  #p-chat .ch-ic { width: 34px; height: 38px; font-size: .98rem; }
+  #p-chat .cmp-row { gap: 6px; }
+  #p-chat .cmp-ic,
+  #p-chat .cmp-send { width: 40px; height: 40px; }
+}
+@media (max-height: 420px) and (orientation: landscape) {
+  #p-chat .ch-head { padding-top: 4px; padding-bottom: 4px; }
+  #p-chat .ch-ic,
+  #p-chat .ch-back { height: 34px; }
+  #p-chat .composer { padding-top: 5px; }
+  #p-chat .cmp-ic,
+  #p-chat .cmp-send,
+  #p-chat .cmp-row input[type="text"] { height: 38px; min-height: 38px; }
+}
+
 </style>
 
 </head>
@@ -2211,6 +2306,46 @@ function show(id) {
   if (id === 's-home') renderHome();
   if (id === 's-room' && map) setTimeout(() => map.invalidateSize(), 200);
 }
+
+/* Keep fixed panels aligned with the actually visible mobile viewport,
+   including the on-screen keyboard in iOS Safari and Android browsers. */
+(function setupMobileViewport() {
+  const root = document.documentElement;
+  let raf = 0;
+  const update = () => {
+    if (raf) cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(() => {
+      raf = 0;
+      const vv = window.visualViewport;
+      const height = vv && vv.height ? vv.height : window.innerHeight;
+      const top = vv && typeof vv.offsetTop === 'number' ? vv.offsetTop : 0;
+      if (height > 0) root.style.setProperty('--pinvigo-vh', height + 'px');
+      root.style.setProperty('--pinvigo-vtop', top + 'px');
+    });
+  };
+  update();
+  window.addEventListener('resize', update, {passive: true});
+  window.addEventListener('orientationchange', () => setTimeout(update, 120), {passive: true});
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', update, {passive: true});
+    window.visualViewport.addEventListener('scroll', update, {passive: true});
+  }
+  document.addEventListener('focusin', e => {
+    if (e.target && e.target.id === 'ci') {
+      update();
+      setTimeout(() => {
+        const msgs = document.getElementById('msgs');
+        if (msgs) msgs.scrollTop = msgs.scrollHeight;
+      }, 180);
+    }
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target && e.target.id === 'ci') setTimeout(update, 100);
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') setTimeout(update, 80);
+  });
+})();
 
 function panel(id, on = 1) {
   const el = $(id);
