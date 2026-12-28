@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Ευχετήριες Κάρτες για Κάθε Γιορτή — FranklyGames</title>
 <meta name="description" content="Σχεδίασε δωρεάν ευχετήρια κάρτα για ονομαστική γιορτή, γενέθλια, Χριστούγεννα, Πρωτοχρονιά, Πάσχα, Αγίου Βαλεντίνου, καλοκαίρι και παιδικές γιορτές, με μουσική.">
+<script src="//libtl.com/sdk.js" data-zone="11108267" data-sdk="show_11108267"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=GFS+Didot&family=Comfortaa:wght@700&family=Mansalva&family=Mynerve&family=Playpen+Sans:wght@700&family=EB+Garamond:ital,wght@0,700;1,700&family=Alegreya:ital,wght@0,800;1,700&family=Didact+Gothic&family=Advent+Pro:wght@700&family=Manrope:wght@800&display=swap" rel="stylesheet">
@@ -207,6 +208,12 @@
           <label>Πρόσθεσε αντικείμενα</label>
           <div class="chips" id="stickerBtns"></div>
           <p class="hint">Πάτα ένα αντικείμενο για να μπει στην κάρτα και σύρε το με το δάχτυλο όπου θες. Μπορείς να βάλεις όσα θέλεις.</p>
+          <p class="hint"><b>Όλα μετακινούνται:</b> σύρε πάνω στην κάρτα τα γράμματα («Χρόνια Πολλά»), το όνομα, την ευχή, τη φωτογραφία, τα λουλούδια και το κεντρικό σχέδιο, όπου θέλεις.</p>
+          <label>Χρώμα διακοσμήσεων και λουλουδιών</label>
+          <div class="swatches" id="decoColors"></div>
+          <div class="chips">
+            <button class="chip" id="resetLayout" type="button">Επαναφορά θέσεων</button>
+          </div>
           <label for="stickerSize">Μέγεθος επιλεγμένου αντικειμένου</label>
           <input type="range" id="stickerSize" min="45" max="240" value="110">
           <div class="chips">
@@ -480,6 +487,22 @@ let templateIndex=0;
 let selectedDate=new Date();
 let stickers=[],selectedSticker=-1;
 let photoImg=null,photoX=W/2,photoY=925,photoR=130,photoShape="circle",textEffect="none";
+/* Θέσεις στοιχείων κάρτας: όλα σύρονται με το δάχτυλο */
+const LAYOUT_DEFAULTS={
+  date:{x:W/2,y:148,scale:1},title:{x:W/2,y:278,scale:1},
+  name:{x:W/2,y:418,scale:1},greeting:{x:W/2,y:552,scale:1},
+  sender:{x:W/2,y:1148,scale:1},motif:{x:W/2,y:925,scale:1}
+};
+let layout=JSON.parse(JSON.stringify(LAYOUT_DEFAULTS));
+let selectedElement=null,textBoxes=[];
+let decoColor=null;
+let decoSpots={
+  flowers:[[95,95],[185,70],[70,190],[W-95,95],[W-185,70],[W-70,190],
+    [95,H-95],[185,H-70],[70,H-190],[W-95,H-95],[W-185,H-70],[W-70,H-190]],
+  balloons:[[105,120],[180,90],[75,225],[W-105,120],[W-180,90],[W-75,225]],
+  hearts:[[100,105],[185,75],[W-100,105],[W-185,75],[100,H-110],[W-100,H-110],[185,H-75],[W-185,H-75]],
+  snow:[[95,100],[190,72],[W-95,100],[W-190,72],[95,H-105],[W-95,H-105],[70,300],[W-70,300],[70,H-320],[W-70,H-320]]
+};
 /* Κινούμενα εφέ προεπισκόπησης */
 let animOn=true,animTime=0,animLastTs=0,exporting=false,animT=null;
 function sway(phase,amp){return animT===null?0:Math.sin(animT*1.7+phase)*(amp||9);}
@@ -720,18 +743,14 @@ const STICKER_COLORS=["#ef4444","#f472b6","#f59e0b","#22c55e","#3b82f6","#a855f7
 function drawDeco(){
   const d=style.deco;
   if(d==="flowers"){
-    const cols=["#fb7185","#f472b6","#fbbf24","#a78bfa","#4ade80"];
-    const spots=[[95,95],[185,70],[70,190],[W-95,95],[W-185,70],[W-70,190],
-      [95,H-95],[185,H-70],[70,H-190],[W-95,H-95],[W-185,H-70],[W-70,H-190]];
-    spots.forEach((p,i)=>drawFlower(p[0]+sway(i*1.3,7),p[1]+bob(i*1.7,6),34+(i%3)*10,cols[i%cols.length]));
+    const cols=decoColor?[decoColor]:["#fb7185","#f472b6","#fbbf24","#a78bfa","#4ade80"];
+    decoSpots.flowers.forEach((p,i)=>drawFlower(p[0]+sway(i*1.3,7),p[1]+bob(i*1.7,6),34+(i%3)*10,cols[i%cols.length]));
   }else if(d==="balloons"){
-    const cols=["#ef4444","#3b82f6","#22c55e","#f59e0b","#a855f7","#ec4899"];
-    [[105,120],[180,90],[75,225]].forEach((p,i)=>drawBalloon(p[0]+sway(i*1.9,11),p[1]+bob(i*1.4,9),52,cols[i]));
-    [[W-105,120],[W-180,90],[W-75,225]].forEach((p,i)=>drawBalloon(p[0]+sway(i*1.9+2,11),p[1]+bob(i*1.4+1,9),52,cols[i+3]));
+    const cols=decoColor?[decoColor]:["#ef4444","#3b82f6","#22c55e","#f59e0b","#a855f7","#ec4899"];
+    decoSpots.balloons.forEach((p,i)=>drawBalloon(p[0]+sway(i*1.9,11),p[1]+bob(i*1.4,9),52,cols[i%cols.length]));
   }else if(d==="hearts"){
-    [[100,105,42],[185,75,30],[W-100,105,42],[W-185,75,30],
-     [100,H-110,42],[W-100,H-110,42],[185,H-75,30],[W-185,H-75,30]]
-     .forEach((p,i)=>drawHeart(p[0]+sway(i*1.5,6),p[1]+bob(i*1.8,10),p[2]*(animT===null?1:1+.06*Math.sin(animT*2.4+i)),i%2?"#fb7185":"#e11d48"));
+    decoSpots.hearts
+     .forEach((p,i)=>drawHeart(p[0]+sway(i*1.5,6),p[1]+bob(i*1.8,10),(i%2?30:42)*(animT===null?1:1+.06*Math.sin(animT*2.4+i)),decoColor||(i%2?"#fb7185":"#e11d48")));
   }else if(d==="stars"){
     const rnd=(seed=>()=>{seed=(seed*9301+49297)%233280;return seed/233280;})(7);
     for(let i=0;i<46;i++){
@@ -768,9 +787,8 @@ function drawDeco(){
     drawStar(105,105,24*twinkle(0),"#fde68a");drawStar(W-105,105,24*twinkle(2),"#fde68a");
     drawSnowflake(215+sway(1,8),80+bob(1,9),26);drawSnowflake(W-215+sway(4,8),80+bob(4,9),26);
   }else if(d==="snow"){
-    [[95,100,34],[190,72,24],[W-95,100,34],[W-190,72,24],[95,H-105,34],[W-95,H-105,34],
-     [70,300,22],[W-70,300,22],[70,H-320,22],[W-70,H-320,22]]
-     .forEach((p,i)=>drawSnowflake(p[0]+sway(i*1.6,9),p[1]+bob(i*1.2,11),p[2]));
+    decoSpots.snow
+     .forEach((p,i)=>drawSnowflake(p[0]+sway(i*1.6,9),p[1]+bob(i*1.2,11),i%2?24:34,decoColor||undefined));
     if(animT!==null){ /* χιόνι που πέφτει στις άκρες, μακριά από τα γράμματα */
       ctx.fillStyle="rgba(255,255,255,.9)";
       for(let i=0;i<34;i++){
@@ -839,42 +857,41 @@ function drawFrame(){
 function drawMotif(){
   /* Κεντρικό σχέδιο κάτω από την ευχή, μακριά από τα γράμματα.
      Στην κίνηση «αναπνέει» απαλά. */
-  const y=925;
+  const cx=layout.motif.x,y=layout.motif.y;
   ctx.save();
-  if(animT!==null){
-    const s=1+.032*Math.sin(animT*2);
-    ctx.translate(W/2,y);ctx.scale(s,s);ctx.translate(-W/2,-y);
-  }
+  const ms=layout.motif.scale*(animT!==null?1+.032*Math.sin(animT*2):1);
+  ctx.translate(cx,y);ctx.scale(ms,ms);ctx.translate(-cx,-y);
+  const dc=decoColor;
   if(style.deco==="flowers"){
-    drawFlower(W/2-95,y,58,"#fb7185");drawFlower(W/2,y-42,70,"#f472b6");
-    drawFlower(W/2+95,y,58,"#fbbf24");
+    drawFlower(cx-95,y,58,dc||"#fb7185");drawFlower(cx,y-42,70,dc||"#f472b6");
+    drawFlower(cx+95,y,58,dc||"#fbbf24");
     ctx.strokeStyle="#16a34a";ctx.lineWidth=9;
     [-95,0,95].forEach(off=>{
-      ctx.beginPath();ctx.moveTo(W/2+off,y+42);
-      ctx.quadraticCurveTo(W/2+off*.5,y+110,W/2,y+150);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(cx+off,y+42);
+      ctx.quadraticCurveTo(cx+off*.5,y+110,cx,y+150);ctx.stroke();
     });
-  }else if(style.deco==="candle"){drawCandle(W/2,y,105);}
+  }else if(style.deco==="candle"){drawCandle(cx,y,105);}
   else if(style.deco==="balloons"){
-    drawBalloon(W/2-105,y-30,66,"#ef4444");
-    drawBalloon(W/2,y-75,76,"#3b82f6");
-    drawBalloon(W/2+105,y-30,66,"#f59e0b");
+    drawBalloon(cx-105,y-30,66,dc||"#ef4444");
+    drawBalloon(cx,y-75,76,dc||"#3b82f6");
+    drawBalloon(cx+105,y-30,66,dc||"#f59e0b");
   }else if(style.deco==="hearts"){
-    drawHeart(W/2,y,95,"#e11d48");
-    drawHeart(W/2-150,y+28,48,"#fb7185");drawHeart(W/2+150,y+28,48,"#fb7185");
+    drawHeart(cx,y,95,dc||"#e11d48");
+    drawHeart(cx-150,y+28,48,dc||"#fb7185");drawHeart(cx+150,y+28,48,dc||"#fb7185");
   }else if(style.deco==="stars"){
-    drawStar(W/2,y,88,"#f59e0b");
-    drawStar(W/2-155,y+22,42,"#fde68a");drawStar(W/2+155,y+22,42,"#fde68a");
-  }else if(style.deco==="waves"){drawCake(W/2,y,105,"#06b6d4");}
-  else if(style.deco==="sun"){drawSun(W/2,y,105);}
-  else if(style.deco==="tree"){drawTree(W/2,y,118);}
-  else if(style.deco==="snow"){drawTree(W/2,y,110);}
-  else if(style.deco==="fireworks"){drawGift(W/2,y,105,"#7c3aed");}
+    drawStar(cx,y,88,dc||"#f59e0b");
+    drawStar(cx-155,y+22,42,dc||"#fde68a");drawStar(cx+155,y+22,42,dc||"#fde68a");
+  }else if(style.deco==="waves"){drawCake(cx,y,105,dc||"#06b6d4");}
+  else if(style.deco==="sun"){drawSun(cx,y,105);}
+  else if(style.deco==="tree"){drawTree(cx,y,118);}
+  else if(style.deco==="snow"){drawTree(cx,y,110);}
+  else if(style.deco==="fireworks"){drawGift(cx,y,105,dc||"#7c3aed");}
   else if(style.deco==="egg"){
-    drawEgg(W/2-105,y+18,72,"#38bdf8");drawEgg(W/2,y-18,88,"#e879f9");
-    drawEgg(W/2+105,y+18,72,"#fbbf24");
+    drawEgg(cx-105,y+18,72,dc||"#38bdf8");drawEgg(cx,y-18,88,dc||"#e879f9");
+    drawEgg(cx+105,y+18,72,dc||"#fbbf24");
   }
-  else if(style.deco==="rainbow"){drawRainbow(W/2,y+85,175);}
-  else if(style.deco==="confetti"){drawCake(W/2,y,112,"#ec4899");}
+  else if(style.deco==="rainbow"){drawRainbow(cx,y+85,175);}
+  else if(style.deco==="confetti"){drawCake(cx,y,112,dc||"#ec4899");}
   ctx.restore();
 }
 function drawPattern(){
@@ -934,29 +951,45 @@ function draw(t){
   const font=FONTS[style.font]||FONTS.didot;
   const it=font.italic?"italic ":"";
   ctx.textAlign="center";
-  ctx.fillStyle=style.main;ctx.font="700 33px Arial";
+  textBoxes=[];
+  const addBox=(key,x,y,w,h)=>textBoxes.push({key,x:x-w/2,y:y-h,x2:x+w/2,y2:y+14});
+  ctx.fillStyle=style.main;
+  const dateSize=Math.round(33*layout.date.scale);
+  ctx.font="700 "+dateSize+"px Arial";
   const topLine=occasionKey==="nameday"?fmtDate(selectedDate)
     :OCCASIONS[occasionKey].label.replace(/^\S+\s/,"");
-  ctx.fillText(upperGreek(topLine),W/2,148);
+  const topText=upperGreek(topLine);
+  ctx.fillText(topText,layout.date.x,layout.date.y);
+  addBox("date",layout.date.x,layout.date.y,ctx.measureText(topText).width+50,dateSize+22);
   const cardTitle=clean($("cardTitle").value)||OCCASIONS[occasionKey].title;
-  let titleSize=106;ctx.font=it+"900 "+titleSize+"px "+font.stack;
-  while(ctx.measureText(cardTitle).width>W-210&&titleSize>46){
+  let titleSize=Math.round(106*layout.title.scale);
+  ctx.font=it+"900 "+titleSize+"px "+font.stack;
+  while(ctx.measureText(cardTitle).width>W-150&&titleSize>40){
     titleSize-=6;ctx.font=it+"900 "+titleSize+"px "+font.stack;
   }
-  applyTextEffect();ctx.fillText(cardTitle,W/2,278);strokeTextEffect(cardTitle,W/2,278);
+  ctx.fillStyle=style.main;
+  applyTextEffect();ctx.fillText(cardTitle,layout.title.x,layout.title.y);
+  strokeTextEffect(cardTitle,layout.title.x,layout.title.y);
+  addBox("title",layout.title.x,layout.title.y,ctx.measureText(cardTitle).width+50,titleSize+24);
   const name=clean($("celebrant").value)||"Φίλε μου";
-  let size=100;ctx.font="900 "+size+"px "+font.stack;
-  while(ctx.measureText(name).width>W-220&&size>42){
+  let size=Math.round(100*layout.name.scale);
+  ctx.font="900 "+size+"px "+font.stack;
+  while(ctx.measureText(name).width>W-150&&size>38){
     size-=6;ctx.font="900 "+size+"px "+font.stack;
   }
   ctx.fillStyle=style.ink;
-  applyTextEffect();ctx.fillText(name,W/2,418);strokeTextEffect(name,W/2,418);
+  applyTextEffect();ctx.fillText(name,layout.name.x,layout.name.y);
+  strokeTextEffect(name,layout.name.x,layout.name.y);
+  addBox("name",layout.name.x,layout.name.y,ctx.measureText(name).width+50,size+24);
   ctx.shadowColor="transparent";ctx.shadowBlur=0;ctx.shadowOffsetY=0;
-  ctx.fillStyle=style.soft;ctx.fillRect(W/2-150,452,300,7);
+  ctx.fillStyle=style.soft;ctx.fillRect(layout.name.x-150,layout.name.y+34,300,7);
   const greeting=clean($("greeting").value)||GREETINGS[0];
-  ctx.fillStyle=style.ink;ctx.font=it+"700 44px "+font.stack;
-  wrap(greeting,W-260,it+"700 44px "+font.stack).slice(0,4)
-    .forEach((l,i)=>ctx.fillText(l,W/2,552+i*60));
+  const gSize=Math.round(44*layout.greeting.scale);
+  ctx.fillStyle=style.ink;ctx.font=it+"700 "+gSize+"px "+font.stack;
+  const gLines=wrap(greeting,W-260,it+"700 "+gSize+"px "+font.stack).slice(0,4);
+  gLines.forEach((l,i)=>ctx.fillText(l,layout.greeting.x,layout.greeting.y+i*(gSize+16)));
+  addBox("greeting",layout.greeting.x,layout.greeting.y+gLines.length*(gSize+16)-16,
+    Math.max(...gLines.map(l=>ctx.measureText(l).width),120)+60,gLines.length*(gSize+16)+16);
   if(photoImg&&photoShape!=="background"){
     const shapePath=()=>{
       ctx.beginPath();
@@ -986,8 +1019,20 @@ function draw(t){
   }else if(!photoImg)drawMotif();
   const sender=clean($("sender").value);
   if(sender){
-    ctx.font=it+"700 42px "+font.stack;ctx.fillStyle=style.main;
-    ctx.fillText("Με αγάπη, "+sender,W/2,1148);
+    const sSize=Math.round(42*layout.sender.scale);
+    ctx.font=it+"700 "+sSize+"px "+font.stack;ctx.fillStyle=style.main;
+    const sText="Με αγάπη, "+sender;
+    ctx.fillText(sText,layout.sender.x,layout.sender.y);
+    addBox("sender",layout.sender.x,layout.sender.y,ctx.measureText(sText).width+50,sSize+22);
+  }
+  if(!photoImg&&style.deco!=="none")
+    addBox("motif",layout.motif.x,layout.motif.y+150*layout.motif.scale,420*layout.motif.scale,320*layout.motif.scale);
+  if(selectedElement&&!exporting){
+    const b=textBoxes.find(t=>t.key===selectedElement);
+    if(b){
+      ctx.strokeStyle="#111827";ctx.lineWidth=4;ctx.setLineDash([12,9]);
+      ctx.strokeRect(b.x,b.y,b.x2-b.x,b.y2-b.y);ctx.setLineDash([]);
+    }
   }
   stickers.forEach((s,i)=>{
     const moving=animT!==null&&i!==selectedSticker&&i!==dragging;
@@ -1197,8 +1242,40 @@ function buildStickers(){
 $("stickerSize").addEventListener("input",e=>{
   if(selectedSticker>=0&&stickers[selectedSticker]){
     stickers[selectedSticker].size=+e.target.value;draw();
+  }else if(selectedElement&&layout[selectedElement]){
+    layout[selectedElement].scale=Math.min(1.8,Math.max(.45,+e.target.value/110));draw();
   }
 });
+function buildDecoColors(){
+  const box=$("decoColors");if(!box)return;box.innerHTML="";
+  ["#ef4444","#f472b6","#f59e0b","#22c55e","#3b82f6","#a855f7","#ffffff","#111827"]
+  .forEach(c=>{
+    const b=document.createElement("button");b.type="button";b.className="sw";
+    b.style.background=c;b.title=c;
+    b.onclick=()=>{
+      decoColor=c;style.soft=c;
+      if(selectedSticker>=0&&stickers[selectedSticker])stickers[selectedSticker].color=c;
+      draw();toast("Το χρώμα των διακοσμήσεων άλλαξε!");
+    };
+    box.appendChild(b);
+  });
+  const reset=document.createElement("button");reset.type="button";reset.className="chip";
+  reset.textContent="Πολύχρωμα";
+  reset.onclick=()=>{decoColor=null;draw();};
+  box.appendChild(reset);
+}
+$("resetLayout").onclick=()=>{
+  layout=JSON.parse(JSON.stringify(LAYOUT_DEFAULTS));
+  decoSpots={
+    flowers:[[95,95],[185,70],[70,190],[W-95,95],[W-185,70],[W-70,190],
+      [95,H-95],[185,H-70],[70,H-190],[W-95,H-95],[W-185,H-70],[W-70,H-190]],
+    balloons:[[105,120],[180,90],[75,225],[W-105,120],[W-180,90],[W-75,225]],
+    hearts:[[100,105],[185,75],[W-100,105],[W-185,75],[100,H-110],[W-100,H-110],[185,H-75],[W-185,H-75]],
+    snow:[[95,100],[190,72],[W-95,100],[W-190,72],[95,H-105],[W-95,H-105],[70,300],[W-70,300],[70,H-320],[W-70,H-320]]
+  };
+  photoX=W/2;photoY=925;selectedElement=null;draw();
+  toast("Οι θέσεις επανήλθαν όπως στην αρχή.");
+};
 $("deleteSticker").onclick=()=>{
   if(selectedSticker>=0){stickers.splice(selectedSticker,1);selectedSticker=-1;draw();}
 };
@@ -1209,36 +1286,67 @@ function canvasPos(e){
   const r=canvas.getBoundingClientRect();
   return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
 }
+let dragElement=null,dragSpot=null;
 canvas.addEventListener("pointerdown",e=>{
   const p=canvasPos(e);
   for(let i=stickers.length-1;i>=0;i--){
     const s=stickers[i];
     if(Math.hypot(p.x-s.x,p.y-s.y)<s.size*1.25){
-      dragging=i;selectedSticker=i;dragDX=p.x-s.x;dragDY=p.y-s.y;
+      dragging=i;selectedSticker=i;selectedElement=null;dragDX=p.x-s.x;dragDY=p.y-s.y;
       $("stickerSize").value=s.size;
       canvas.setPointerCapture(e.pointerId);draw();return;
     }
   }
-  if(photoImg&&Math.hypot(p.x-photoX,p.y-photoY)<photoR){
-    dragging=-2;dragDX=p.x-photoX;dragDY=p.y-photoY;
+  if(photoImg&&photoShape!=="background"&&Math.hypot(p.x-photoX,p.y-photoY)<photoR){
+    dragging=-2;selectedElement=null;dragDX=p.x-photoX;dragDY=p.y-photoY;
     canvas.setPointerCapture(e.pointerId);return;
   }
-  selectedSticker=-1;draw();
+  /* Λουλούδια/μπαλόνια/καρδιές/χιονονιφάδες του σχεδίου, ένα-ένα */
+  const spots=decoSpots[style.deco];
+  if(spots){
+    for(let i=spots.length-1;i>=0;i--){
+      if(Math.hypot(p.x-spots[i][0],p.y-spots[i][1])<62){
+        dragSpot=spots[i];selectedSticker=-1;selectedElement=null;
+        dragDX=p.x-spots[i][0];dragDY=p.y-spots[i][1];
+        canvas.setPointerCapture(e.pointerId);draw();return;
+      }
+    }
+  }
+  /* Γράμματα, όνομα, ευχή, κεντρικό σχέδιο */
+  for(let i=textBoxes.length-1;i>=0;i--){
+    const b=textBoxes[i];
+    if(p.x>=b.x&&p.x<=b.x2&&p.y>=b.y&&p.y<=b.y2){
+      dragElement=b.key;selectedElement=b.key;selectedSticker=-1;
+      dragDX=p.x-layout[b.key].x;dragDY=p.y-layout[b.key].y;
+      $("stickerSize").value=Math.round(layout[b.key].scale*110);
+      canvas.setPointerCapture(e.pointerId);draw();return;
+    }
+  }
+  selectedSticker=-1;selectedElement=null;draw();
 });
 canvas.addEventListener("pointermove",e=>{
+  const p=canvasPos(e);
+  const clampX=v=>Math.min(W-30,Math.max(30,v));
+  const clampY=v=>Math.min(H-30,Math.max(30,v));
   if(dragging===-2){
-    const p=canvasPos(e);
-    photoX=Math.min(W-60,Math.max(60,p.x-dragDX));
-    photoY=Math.min(H-60,Math.max(60,p.y-dragDY));
+    photoX=clampX(p.x-dragDX);photoY=clampY(p.y-dragDY);draw();return;
+  }
+  if(dragSpot){
+    dragSpot[0]=clampX(p.x-dragDX);dragSpot[1]=clampY(p.y-dragDY);draw();return;
+  }
+  if(dragElement){
+    layout[dragElement].x=clampX(p.x-dragDX);
+    layout[dragElement].y=clampY(p.y-dragDY);
     draw();return;
   }
   if(dragging<0)return;
-  const p=canvasPos(e),s=stickers[dragging];
-  s.x=Math.min(W-40,Math.max(40,p.x-dragDX));
-  s.y=Math.min(H-40,Math.max(40,p.y-dragDY));
+  const s=stickers[dragging];
+  s.x=clampX(p.x-dragDX);s.y=clampY(p.y-dragDY);
   draw();
 });
-["pointerup","pointercancel"].forEach(ev=>canvas.addEventListener(ev,()=>{dragging=-1;}));
+["pointerup","pointercancel"].forEach(ev=>canvas.addEventListener(ev,()=>{
+  dragging=-1;dragElement=null;dragSpot=null;
+}));
 $("photo").addEventListener("change",e=>{
   const f=e.target.files&&e.target.files[0];if(!f)return;
   const img=new Image();
@@ -1266,11 +1374,17 @@ let audioCtx=null;
 let reverbImpulse=null;
 function audioBus(extraDest){
   const ac=ensureAudio();
-  const input=ac.createGain();input.gain.value=.95;
-  const filter=ac.createBiquadFilter();filter.type="lowpass";filter.frequency.value=4200;
-  input.connect(filter);
-  const dry=ac.createGain();dry.gain.value=.88;
-  filter.connect(dry);dry.connect(ac.destination);
+  const input=ac.createGain();input.gain.value=.9;
+  /* Καθαρός ήχος: ήπιο φίλτρο ψηλά, συμπιεστής για ομοιόμορφη ένταση */
+  const filter=ac.createBiquadFilter();filter.type="lowpass";filter.frequency.value=7200;
+  const presence=ac.createBiquadFilter();presence.type="peaking";
+  presence.frequency.value=3200;presence.Q.value=.8;presence.gain.value=2.2;
+  const comp=ac.createDynamicsCompressor();
+  comp.threshold.value=-18;comp.knee.value=18;comp.ratio.value=3;
+  comp.attack.value=.004;comp.release.value=.24;
+  input.connect(filter);filter.connect(presence);presence.connect(comp);
+  const dry=ac.createGain();dry.gain.value=.92;
+  comp.connect(dry);dry.connect(ac.destination);
   if(extraDest)dry.connect(extraDest);
   try{
     if(!reverbImpulse){
@@ -1282,21 +1396,26 @@ function audioBus(extraDest){
       }
     }
     const conv=ac.createConvolver();conv.buffer=reverbImpulse;
-    const wet=ac.createGain();wet.gain.value=.34;
-    filter.connect(conv);conv.connect(wet);wet.connect(ac.destination);
+    const wet=ac.createGain();wet.gain.value=.15;
+    comp.connect(conv);conv.connect(wet);wet.connect(ac.destination);
     if(extraDest)wet.connect(extraDest);
   }catch(_){}
   return input;
 }
 function playNote(ac,bus,freq,t,dur,vol,wave){
-  const o=ac.createOscillator(),g=ac.createGain();
-  o.type=wave||"triangle";o.frequency.value=freq;
-  g.gain.setValueAtTime(.0001,t);
-  g.gain.exponentialRampToValueAtTime(vol,t+.035);
-  g.gain.setValueAtTime(vol*.82,t+Math.max(.04,dur*.55));
-  g.gain.exponentialRampToValueAtTime(.0001,t+dur);
-  o.connect(g);g.connect(bus);
-  o.start(t);o.stop(t+dur+.05);
+  /* Ήχος σαν πιάνο: βασική νότα + απαλές αρμονικές, φυσικό σβήσιμο */
+  const parts=[[1,1,wave||"triangle"],[2,.32,"sine"],[3,.12,"sine"],[4,.05,"sine"]];
+  parts.forEach(part=>{
+    const o=ac.createOscillator(),g=ac.createGain();
+    o.type=part[2];o.frequency.value=freq*part[0];
+    const v=vol*part[1],d=Math.max(.12,dur*(part[0]===1?1:.62));
+    g.gain.setValueAtTime(.0001,t);
+    g.gain.exponentialRampToValueAtTime(Math.max(.0002,v),t+.012);
+    g.gain.exponentialRampToValueAtTime(Math.max(.0002,v*.45),t+Math.min(d*.45,.32));
+    g.gain.exponentialRampToValueAtTime(.0001,t+d+.08);
+    o.connect(g);g.connect(bus);
+    o.start(t);o.stop(t+d+.14);
+  });
 }
 let activeMusicGain=null;
 function stopMusic(){
@@ -1441,20 +1560,20 @@ function playMusic(track,extraDest){
     const roots=[130.81,98,110,87.31];
     for(let beat=0;beat<totalBeats;beat+=2){
       const root=roots[Math.floor(beat/4)%4];
-      playNote(ac,bus,root,t0+beat*mel.beat,mel.beat*1.9,.11,"sine");
+      playNote(ac,bus,root,t0+beat*mel.beat,mel.beat*1.9,.07,"sine");
       playNote(ac,bus,root*1.5,t0+(beat+1)*mel.beat,mel.beat*.95,.045,"triangle");
     }
     for(let beat=0;beat<totalBeats;beat++){
       const root=roots[Math.floor(beat/4)%4];
       const tone=root*2*[1,1.25,1.5,2][beat%4];
-      playNote(ac,bus,tone,t0+beat*mel.beat,mel.beat*.92,.03,"sine");
+      playNote(ac,bus,tone,t0+beat*mel.beat,mel.beat*.92,.018,"sine");
     }
     /* Μελωδία με οκτάβα και απαλή τρίτη αρμονία */
     let t=t0;
     mel.notes.forEach(([n,beats])=>{
       const dur=beats*mel.beat,f=NOTE_FREQ[n];
-      playNote(ac,bus,f,t,dur,.19,mel.wave);
-      playNote(ac,bus,f*2,t,dur,.042,"sine");
+      playNote(ac,bus,f,t,dur,.24,mel.wave);
+      playNote(ac,bus,f*2,t,dur,.028,"sine");
       if(beats>=1)playNote(ac,bus,f*1.25,t,dur,.03,"sine");
       t+=dur;
     });
@@ -1548,22 +1667,17 @@ $("customMusicRemove").onclick=()=>{
   buildMusic();toast("Η μουσική σου αφαιρέθηκε.");
 };
 
-/* Διαφήμιση πριν την αποστολή: μόνο μέσα στη σελίδα, όχι Telegram.
-   Μοναδική ζώνη Monetag In-Page Push του ιδιοκτήτη, αντικαθιστά
-   τις προηγούμενες Vignette και Rewarded. Φορτώνει μέσα στο πλαίσιο
-   του αναδυόμενου παραθύρου όταν ο επισκέπτης πατήσει αποστολή. */
+/* Διαφήμιση πριν την αποστολή: Monetag Rewarded Interstitial.
+   Το SDK φορτώνει στο <head> (ζώνη 11108267) και η διαφήμιση
+   ανοίγει σε πλήρη οθόνη όταν ο επισκέπτης πατήσει αποστολή.
+   Αντικαθιστά την προηγούμενη In-Page Push που δεν εμφανιζόταν. */
 let adUnlockedUntil=0,pendingAction=null;
-const MONETAG_BANNER={zone:"9978610",src:"https://nap5k.com/tag.min.js"};
-let bannerLoaded=false;
-function loadBannerIntoSlot(){
-  if(bannerLoaded)return false;
-  bannerLoaded=true;
-  const slot=$("adSlot");slot.textContent="";
-  const s=document.createElement("script");
-  s.dataset.zone=MONETAG_BANNER.zone;s.src=MONETAG_BANNER.src;
-  slot.appendChild(s);
-  return true;
+function preloadAd(){
+  if(typeof window.show_11108267==="function"){
+    try{window.show_11108267({type:"preload"}).catch(()=>{});}catch(_){}
+  }
 }
+window.addEventListener("load",()=>setTimeout(preloadAd,600));
 function caption(){
   const name=clean($("celebrant").value)||"φίλε μου";
   const title=clean($("cardTitle").value)||OCCASIONS[occasionKey].title;
@@ -1572,7 +1686,7 @@ function caption(){
 }
 function canvasBlob(){
   /* Καθαρή σταθερή εικόνα: χωρίς κίνηση, χωρίς κύκλο επιλογής */
-  exporting=true;selectedSticker=-1;draw(null);
+  exporting=true;selectedSticker=-1;const _sel=selectedElement;selectedElement=null;draw(null);selectedElement=_sel;
   return new Promise(res=>canvas.toBlob(b=>{exporting=false;draw();res(b);},"image/png"));
 }
 async function doShare(){
@@ -1662,10 +1776,16 @@ async function adGate(action){
   btn.style.display="none";
   ring.style.display="";
   $("adProgressBar").style.width="0%";
-  if(!bannerLoaded)$("adSlot").textContent="Η διαφήμιση ανοίγει σε αυτό το παράθυρο…";
+  $("adSlot").textContent="Η διαφήμιση ανοίγει τώρα σε πλήρη οθόνη…";
   overlay.classList.add("show");
-  loadBannerIntoSlot();
-  const adPromise=Promise.resolve();
+  let adPromise;
+  if(typeof window.show_11108267==="function"){
+    adPromise=window.show_11108267().then(r=>{
+      if(r&&r.reward_event_type==="non_valued")throw new Error("early-close");
+    });
+  }else{
+    adPromise=Promise.reject(new Error("no-sdk"));
+  }
   let left=10;count.textContent=left;ring.style.setProperty("--p",0);
   const timer=setInterval(()=>{
     left--;count.textContent=Math.max(left,0);
@@ -1675,19 +1795,25 @@ async function adGate(action){
   },1000);
   const wait10=new Promise(res=>setTimeout(res,10000));
   try{
-    await Promise.all([adPromise,wait10]);
+    /* Περιμένουμε τη διαφήμιση, αλλά αν δεν φορτώσει σε 10 δευτ.
+       δεν μπλοκάρουμε τον επισκέπτη για πάντα. */
+    await Promise.race([
+      Promise.all([adPromise,wait10]),
+      new Promise(res=>setTimeout(res,25000))
+    ]);
     adUnlockedUntil=Date.now()+5*60*1000;
     $("modalTitle").textContent="Η κάρτα σου είναι έτοιμη! 🎉";
     $("modalText").textContent="Πάτα το κουμπί για να την στείλεις ή να την κοινοποιήσεις στο προφίλ σου.";
     count.textContent="✓";ring.style.setProperty("--p",100);
     $("adProgressBar").style.width="100%";
-    /* η διαφήμιση μένει ορατή στο πλαίσιο μέχρι να πατήσει αποστολή */
+    $("adSlot").textContent="Η διαφήμιση ολοκληρώθηκε ✓";
+    preloadAd();
     btn.style.display="";
     playMusic(selectedMusic);confettiBurst();
   }catch(_){
     clearInterval(timer);
     overlay.classList.remove("show");
-    toast("Κάτι πήγε στραβά. Πάτα ξανά αποστολή.");
+    toast("Η διαφήμιση έκλεισε νωρίς ή δεν φόρτωσε. Πάτα ξανά αποστολή.");
     pendingAction=null;
   }
 }
@@ -1706,7 +1832,7 @@ $("copy").addEventListener("click",async()=>{
 $("greeting").value=GREETINGS[0];
 $("cardTitle").value=OCCASIONS[occasionKey].title;
 renderToday();buildOccasions();buildTemplates();buildFonts();buildFrames();buildColors();
-buildStickers();buildSuggest();buildMusic();buildPalettes();buildTextEffects();buildPhotoShapes();setDay(0);
+buildStickers();buildSuggest();buildMusic();buildPalettes();buildTextEffects();buildPhotoShapes();buildDecoColors();setDay(0);
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>draw());
 </script>
 </body>
