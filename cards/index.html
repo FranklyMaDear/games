@@ -260,12 +260,19 @@
           </div>
           <label for="cardTitle">Τίτλος κάρτας</label>
           <input type="text" id="cardTitle" maxlength="34" autocomplete="off">
+          <label>Σε ποιον στέλνεις την κάρτα;</label>
+          <div class="chips">
+            <button class="chip on" id="modePerson" type="button">👤 Σε ένα πρόσωπο</button>
+            <button class="chip" id="modePublic" type="button">🏛️ Στο κοινό — δήμος, σύλλογος, επιχείρηση</button>
+          </div>
+          <div id="celebrantWrap">
           <label for="celebrant">Όνομα παραλήπτη</label>
           <input type="text" id="celebrant" maxlength="30" autocomplete="off" placeholder="π.χ. Γιάννης">
+          </div>
           <label for="greeting">Η ευχή σου</label>
           <textarea id="greeting" maxlength="180"></textarea>
           <div class="suggest" id="suggest" style="margin-top:8px"></div>
-          <label for="sender">Από ποιον είναι η κάρτα;</label>
+          <label for="sender" id="senderLabel">Από ποιον είναι η κάρτα;</label>
           <input type="text" id="sender" maxlength="30" autocomplete="off" placeholder="π.χ. Μαρία">
           <label for="photo">Φωτογραφία στην κάρτα (προαιρετικά)</label>
           <input type="file" id="photo" accept="image/*">
@@ -549,6 +556,7 @@ const OCCASIONS={
   "Να γίνεις γρήγορα καλά, σε σκεφτόμαστε!"]}
 };
 let occasionKey="nameday";
+let publicMode=false;
 const GREETINGS=OCCASIONS.nameday.greetings;
 const FONTS={
   didot:{label:"Κλασική Didot",stack:"'GFS Didot', Georgia, serif",italic:false},
@@ -1110,7 +1118,7 @@ function draw(t){
   applyTextEffect();ctx.fillText(cardTitle,layout.title.x,layout.title.y);
   strokeTextEffect(cardTitle,layout.title.x,layout.title.y);
   addBox("title",layout.title.x,layout.title.y,ctx.measureText(cardTitle).width+50,titleSize+24);
-  const name=clean($("celebrant").value)||"Φίλε μου";
+  const name=publicMode?"σε όλους σας":(clean($("celebrant").value)||"Φίλε μου");
   let size=Math.round(100*layout.name.scale);
   ctx.font="900 "+size+"px "+font.stack;
   while(ctx.measureText(name).width>W-150&&size>38){
@@ -1160,7 +1168,7 @@ function draw(t){
   if(sender){
     const sSize=Math.round(42*layout.sender.scale);
     ctx.font=it+"700 "+sSize+"px "+font.stack;ctx.fillStyle=style.main;
-    const sText="Με αγάπη, "+sender;
+    const sText=publicMode?sender:("Με αγάπη, "+sender);
     ctx.fillText(sText,layout.sender.x,layout.sender.y);
     addBox("sender",layout.sender.x,layout.sender.y,ctx.measureText(sText).width+50,sSize+22);
   }
@@ -1494,9 +1502,15 @@ $("photo").addEventListener("change",e=>{
 });
 $("photoZoom").addEventListener("input",e=>{photoR=+e.target.value;draw();});
 $("photoRemove").onclick=()=>{photoImg=null;$("photo").value="";draw();};
+const ORG_GREETINGS=[
+ "Σας ευχόμαστε ολόψυχα Καλή Χρονιά, με υγεία, χαρά και ευτυχία για εσάς και τις οικογένειές σας!",
+ "Ευχόμαστε το νέο έτος να φέρει υγεία, ειρήνη, πρόοδο και πολλές χαρές σε όλους!",
+ "Χρόνια Πολλά και Καλή Χρονιά! Σας ευχαριστούμε για την εμπιστοσύνη και τη στήριξή σας.",
+ "Με τις θερμότερες ευχές μας για ένα ευτυχισμένο και δημιουργικό νέο έτος!",
+ "Καλή Χρονιά σε όλους! Υγεία, αγάπη και κάθε καλό για το νέο έτος."];
 function buildSuggest(){
   const box=$("suggest");box.innerHTML="";
-  OCCASIONS[occasionKey].greetings.forEach(g=>{
+  (publicMode?ORG_GREETINGS:OCCASIONS[occasionKey].greetings).forEach(g=>{
     const b=document.createElement("button");b.type="button";b.textContent="✎ "+g;
     b.onclick=()=>{$("greeting").value=g;draw();};
     box.appendChild(b);
@@ -1977,6 +1991,11 @@ $("shareDl").addEventListener("click",()=>{
   toast("Η εικόνα κατέβηκε!");
 });
 function caption(){
+  if(publicMode){
+    const org=clean($("sender").value);
+    return "Καλή Χρονιά σε όλους! "+(org?org+" σας εύχεται υγεία, χαρά και ευτυχία για το νέο έτος. ":"")+
+      "Φτιάξε κι εσύ δωρεάν ευχετήρια κάρτα: "+APP_URL;
+  }
   const name=clean($("celebrant").value)||"φίλε μου";
   const title=clean($("cardTitle").value)||OCCASIONS[occasionKey].title;
   return title+", "+name+"! Σου έφτιαξα μια ευχετήρια κάρτα. "+
@@ -2300,6 +2319,18 @@ function randomizeCard(){
 }
 $("randomCard").addEventListener("click",()=>{randomizeCard();confettiBurst();});
 
+function setPublicMode(on){
+  publicMode=on;
+  $("modePerson").classList.toggle("on",!on);
+  $("modePublic").classList.toggle("on",on);
+  $("celebrantWrap").style.display=on?"none":"";
+  $("senderLabel").textContent=on?"Όνομα δήμου / συλλόγου / επιχείρησης":"Από ποιον είναι η κάρτα;";
+  $("sender").placeholder=on?"π.χ. Δήμος Πύλης, Καφέ Βόλτα":"π.χ. Μαρία";
+  if(on){setOccasion("newyear");$("greeting").value=ORG_GREETINGS[0];}
+  buildSuggest();draw();
+}
+$("modePerson").addEventListener("click",()=>setPublicMode(false));
+$("modePublic").addEventListener("click",()=>setPublicMode(true));
 renderToday();prepareShareImage("nameday");prepareShareImage("cards");buildOccasions();buildTemplates();buildFonts();buildFrames();buildColors();
 buildStickers();buildSuggest();buildMusic();buildPalettes();buildTextEffects();buildPhotoShapes();buildDecoColors();setDay(0);randomizeCard();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>draw());
