@@ -189,8 +189,6 @@
       <small>Facebook · Messenger · WhatsApp · Viber</small></button>
     <button class="shareBtn cards" id="shareCards" type="button">💌 Κοινοποίησε τις Ευχετήριες Κάρτες
       <small>Δείξε τις κάρτες στους φίλους σου</small></button>
-    <button class="shareBtn" id="shareMyCard" type="button" style="grid-column:1/-1;background:linear-gradient(135deg,#059669,#2563eb)">🖼️ Κοινοποίησε την κάρτα που έφτιαξες ως φωτογραφία
-      <small>Η δική σου κάρτα, όπως την έφτιαξες, σε Facebook · Messenger · WhatsApp</small></button>
   </div>
 
   <div class="layout">
@@ -337,11 +335,21 @@
 
 <div class="overlay" id="overlay">
   <div class="modal" role="dialog" aria-label="Η κάρτα είναι έτοιμη">
-    <h2 id="modalTitle">Η κάρτα σου είναι έτοιμη! 🎉</h2>
-    <p id="modalText">Η κάρτα σου ετοιμάστηκε και δεν χάνεται. Μπορεί να εμφανιστεί μια
-    σύντομη διαφήμιση μέσα στη σελίδα, για να μένει δωρεάν. Κλείσ' την με το Χ
-    και πάτα το κουμπί για να στείλεις την κάρτα σου.</p>
-    <button class="btn" id="modalBtn" type="button">Στείλε την κάρτα τώρα</button>
+    <h2 id="modalTitle">Η κάρτα σου είναι έτοιμη! ✅</h2>
+    <img class="shareImg" id="readyImg" alt="Η κάρτα που έφτιαξες" style="max-height:300px;object-fit:contain">
+    <p id="modalText">Αυτή είναι η κάρτα σου. Διάλεξε πού θέλεις να τη στείλεις.
+    Με το μεγάλο κουμπί φεύγει ως φωτογραφία, μαζί με τη μουσική στο βίντεο.</p>
+    <button class="btn" id="modalBtn" type="button">📤 Στείλε την κάρτα τώρα</button>
+    <div class="appGrid">
+      <button class="appBtn" id="cardFb" type="button"><span class="appIcon icFb">f</span><small>Facebook</small></button>
+      <button class="appBtn" id="cardMsgr" type="button"><span class="appIcon icMsgr">⚡</span><small>Messenger</small></button>
+      <button class="appBtn" id="cardWa" type="button"><span class="appIcon icWa">☎</span><small>WhatsApp</small></button>
+      <button class="appBtn" id="cardViber" type="button"><span class="appIcon icViber">☎</span><small>Viber</small></button>
+      <button class="appBtn" id="cardTg" type="button"><span class="appIcon icTg">✈</span><small>Telegram</small></button>
+      <button class="appBtn" id="cardX" type="button"><span class="appIcon icX">𝕏</span><small>X</small></button>
+      <button class="appBtn" id="cardCopy" type="button"><span class="appIcon icCopy">🔗</span><small>Αντίγραψε</small></button>
+      <button class="appBtn" id="cardDl" type="button"><span class="appIcon icDl">⬇</span><small>Αποθήκευση</small></button>
+    </div>
     <button class="chip" id="modalClose" type="button" style="margin-top:10px">Όχι τώρα, πίσω στην κάρτα</button>
   </div>
 </div>
@@ -1868,7 +1876,6 @@ async function openShare(data){
 }
 $("shareNameday").addEventListener("click",()=>openShare(namedayShareData()));
 $("shareCards").addEventListener("click",()=>openShare(cardsShareData()));
-$("shareMyCard").addEventListener("click",()=>adGate(doShare));
 $("shareClose").addEventListener("click",()=>$("shareOverlay").classList.remove("show"));
 $("shareNative").addEventListener("click",()=>{
   if(!currentShare)return;
@@ -1892,21 +1899,26 @@ $("shareWa").addEventListener("click",()=>{
   if(!currentShare)return;
   window.open("https://wa.me/?text="+encodeURIComponent(currentShare.text),"_blank");
 });
-$("shareMsgr").addEventListener("click",()=>{
+/* Messenger και Viber στο iPhone δεν ανοίγουν με σύνδεσμο από ιστοσελίδα.
+   Ανοίγουμε το παράθυρο κοινοποίησης του κινητού με την εικόνα έτοιμη,
+   ο επισκέπτης διαλέγει Messenger ή Viber και φεύγει κανονικά. */
+async function shareViaApp(appName){
   if(!currentShare)return;
-  /* Άνοιγμα Messenger με τον σύνδεσμο της σελίδας. Αν η εφαρμογή δεν
-     ανοίξει, οδηγούμε στο μεγάλο κουμπί που στέλνει και την εικόνα. */
-  const t0=Date.now();
-  window.location.href="fb-messenger://share?link="+encodeURIComponent(APP_URL);
-  setTimeout(()=>{
-    if(!document.hidden&&Date.now()-t0<2600)
-      toast("Αν δεν άνοιξε το Messenger, πάτα «Κοινοποίηση με την εικόνα» και διάλεξέ το από τη λίστα.");
-  },1800);
-});
-$("shareViber").addEventListener("click",()=>{
-  if(!currentShare)return;
-  window.location.href="viber://forward?text="+encodeURIComponent(currentShare.text);
-});
+  const cached=shareCache[currentShare.kind];
+  if(navigator.share){
+    toast("Διάλεξε "+appName+" από τη λίστα που ανοίγει.");
+    try{
+      if(cached&&navigator.canShare&&navigator.canShare({files:[cached.file]}))
+        await navigator.share({title:currentShare.title,text:currentShare.text,files:[cached.file]});
+      else await navigator.share({title:currentShare.title,text:currentShare.text,url:APP_URL});
+    }catch(_){}
+  }else{
+    try{await navigator.clipboard.writeText(currentShare.text);}catch(_){}
+    toast("Το κείμενο αντιγράφηκε, επικόλλησέ το στο "+appName+".");
+  }
+}
+$("shareMsgr").addEventListener("click",()=>shareViaApp("Messenger"));
+$("shareViber").addEventListener("click",()=>shareViaApp("Viber"));
 $("shareTg").addEventListener("click",()=>{
   if(!currentShare)return;
   window.open("https://t.me/share/url?url="+encodeURIComponent(APP_URL)+
@@ -2147,8 +2159,8 @@ async function adGate(action){
   pendingAction=action;
   /* Η κάρτα είναι ήδη έτοιμη. Δείχνουμε πρώτα αυτό, χωρίς αντίστροφη
      μέτρηση, και το κουμπί αποστολής είναι διαθέσιμο αμέσως. */
+  try{$("readyImg").src=canvas.toDataURL("image/png");}catch(_){}
   $("overlay").classList.add("show");
-  playCelebrationSound();confettiBurst();fireworksBurst();
   adUnlockedUntil=Date.now()+10*60*1000;
 }
 $("modalBtn").addEventListener("click",async()=>{
@@ -2159,6 +2171,24 @@ $("modalClose").addEventListener("click",()=>{
   $("overlay").classList.remove("show");
   pendingAction=null;
 });
+/* Κουμπιά κοινοποίησης της κάρτας, κάτω, μετά την αποθήκευση */
+function cardShareText(){return caption()+"\n"+APP_URL;}
+$("cardMsgr").addEventListener("click",()=>{toast("Διάλεξε Messenger από τη λίστα που ανοίγει.");doShare();});
+$("cardViber").addEventListener("click",()=>{toast("Διάλεξε Viber από τη λίστα που ανοίγει.");doShare();});
+$("cardFb").addEventListener("click",()=>{
+  window.open("https://www.facebook.com/sharer/sharer.php?u="+encodeURIComponent(APP_URL)+
+    "&quote="+encodeURIComponent(caption()),"_blank");});
+$("cardWa").addEventListener("click",()=>{
+  window.open("https://wa.me/?text="+encodeURIComponent(cardShareText()),"_blank");});
+$("cardTg").addEventListener("click",()=>{
+  window.open("https://t.me/share/url?url="+encodeURIComponent(APP_URL)+
+    "&text="+encodeURIComponent(caption()),"_blank");});
+$("cardX").addEventListener("click",()=>{
+  window.open("https://twitter.com/intent/tweet?text="+encodeURIComponent(cardShareText()),"_blank");});
+$("cardCopy").addEventListener("click",async()=>{
+  try{await navigator.clipboard.writeText(cardShareText());toast("Το κείμενο αντιγράφηκε!");}
+  catch(_){toast(cardShareText());}});
+$("cardDl").addEventListener("click",()=>doDownload());
 $("send").addEventListener("click",()=>adGate(doShare));
 $("sendVideo").addEventListener("click",()=>adGate(doVideoShare));
 $("download").addEventListener("click",()=>adGate(doDownload));
