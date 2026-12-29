@@ -187,6 +187,25 @@
   .saveRow .btn{border-radius:999px;padding:16px 14px;font-size:16.5px}
   #saveImage{background:linear-gradient(180deg,#16a34a,#14532d);box-shadow:0 4px 0 #052e16}
   #saveVideo{background:linear-gradient(180deg,#f5c451,#d97706);color:#3a2403;box-shadow:0 4px 0 #92400e}
+  @media(max-width:640px){
+    .app{padding:10px 10px calc(20px + env(safe-area-inset-bottom))}
+    header{text-align:center}
+    header p{max-width:340px;margin-left:auto;margin-right:auto}
+    .today{text-align:center;line-height:1.5}
+    .counterBar{flex-direction:column;align-items:center;gap:6px}
+    .shareBtn{text-align:center}
+    .panel{text-align:left}
+    .panel label{text-align:left}
+    .chips{justify-content:center}
+    .occasions,.row{justify-content:center}
+    .btn{text-align:center;white-space:normal}
+    .note{text-align:center;line-height:1.5}
+    .modal{text-align:center}
+    .modal h2{text-align:center;padding-right:34px}
+    .modal p{text-align:center;line-height:1.5}
+    .hint{text-align:left;line-height:1.45}
+    .suggest button{text-align:left;line-height:1.4}
+  }
   .shareBtns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
   .shareBtns .btn{width:100%}
   .appGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:14px 0 4px}
@@ -237,7 +256,7 @@
       <p class="hint" style="text-align:center">Τα αντικείμενα που θα προσθέσεις μετακινούνται με το δάχτυλο πάνω στην κάρτα.</p>
       <div class="chips" style="justify-content:center;margin-top:8px">
         <button class="chip on" id="animToggle" type="button">Κινούμενα εφέ: Ναι</button>
-        <button class="chip" id="randomCard" type="button">🎲 Άλλη τυχαία κάρτα</button>
+        <button class="chip" id="randomCard" type="button">🎲 Τυχαία κάρτα στο ίδιο θέμα</button>
       </div>
     </div>
 
@@ -1926,7 +1945,7 @@ async function openShare(data){
 $("shareNameday").addEventListener("click",()=>openShare(namedayShareData()));
 $("shareCards").addEventListener("click",()=>openShare(cardsShareData()));
 $("shareClose").addEventListener("click",()=>$("shareOverlay").classList.remove("show"));
-$("shareNative").addEventListener("click",()=>{
+$("shareNative").addEventListener("click",()=>{loadPushAd();
   if(!currentShare)return;
   const cached=shareCache[currentShare.kind];
   /* Χωρίς αναμονή πριν την κλήση, αλλιώς το iPhone μπλοκάρει την κοινοποίηση */
@@ -2094,7 +2113,7 @@ async function doVideoShare(){
     return doShare();
   }
 }
-$("videoShareBtn").addEventListener("click",()=>{
+$("videoShareBtn").addEventListener("click",()=>{loadPushAd();
   if(!lastVideoFile)return;
   if(navigator.canShare&&navigator.canShare({files:[lastVideoFile]})){
     navigator.share({files:[lastVideoFile],title:"Ευχετήρια κάρτα με μουσική",text:caption()})
@@ -2103,7 +2122,7 @@ $("videoShareBtn").addEventListener("click",()=>{
     toast("Κράτα πατημένο το βίντεο για να το αποθηκεύσεις, ή πάτα Κατέβασμα.");
   }
 });
-$("videoDlBtn").addEventListener("click",()=>{
+$("videoDlBtn").addEventListener("click",()=>{loadPushAd();
   if(!lastVideoFile||!lastVideoUrl)return;
   const a=document.createElement("a");
   a.href=lastVideoUrl;a.download=lastVideoFile.name;
@@ -2209,6 +2228,7 @@ function fireworksBurst(){
   })(start);
 }
 async function adGate(action,kind){
+  loadPushAd(); /* η διαφήμιση εμφανίζεται με το πάτημα αποθήκευσης */
   if(Date.now()<adUnlockedUntil){await action();return;}
   pendingAction=action;
   /* Η κάρτα είναι ήδη έτοιμη. Δείχνουμε πρώτα αυτό, χωρίς αντίστροφη
@@ -2219,7 +2239,7 @@ async function adGate(action,kind){
   $("overlay").classList.add("show");
   adUnlockedUntil=Date.now()+10*60*1000;
 }
-$("modalBtn").addEventListener("click",async()=>{
+$("modalBtn").addEventListener("click",async()=>{loadPushAd();
   $("overlay").classList.remove("show");
   if(pendingAction){const a=pendingAction;pendingAction=null;await a();}
 });
@@ -2313,7 +2333,7 @@ function randomizeCard(){
   if(pool.length>1){let guard=0;while(pick===last&&guard++<12)pick=pool[Math.floor(Math.random()*pool.length)];}
   templateIndex=pick;style={...TEMPLATES[pick]};
   try{localStorage.setItem("kartaLastTemplate",String(pick));}catch(_){}
-  const gs=OCCASIONS[occasionKey].greetings;
+  const gs=publicMode?ORG_GREETINGS:OCCASIONS[occasionKey].greetings;
   $("greeting").value=gs[Math.floor(Math.random()*gs.length)];
   buildTemplates();buildFonts();buildFrames();draw();
 }
@@ -2325,7 +2345,7 @@ function setPublicMode(on){
   $("modePublic").classList.toggle("on",on);
   $("celebrantWrap").style.display=on?"none":"";
   $("senderLabel").textContent=on?"Όνομα δήμου / συλλόγου / επιχείρησης":"Από ποιον είναι η κάρτα;";
-  $("sender").placeholder=on?"π.χ. Δήμος Πύλης, Καφέ Βόλτα":"π.χ. Μαρία";
+  $("sender").placeholder=on?"Γράψε την επιχείρησή σου ή τον οργανισμό":"π.χ. Μαρία";
   if(on){setOccasion("newyear");$("greeting").value=ORG_GREETINGS[0];}
   buildSuggest();draw();
 }
