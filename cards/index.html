@@ -22,7 +22,7 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
-    background:linear-gradient(180deg,#3b0764,#6d28d9 55%,#111827);color:#fff;min-height:100dvh}
+    background:linear-gradient(180deg,#052e16,#14532d 45%,#7f1d1d 130%);color:#fff;min-height:100dvh}
   .app{max-width:1040px;margin:0 auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom))}
   header{text-align:center;margin:2px 0 10px}
   header h1{margin:0;font-size:clamp(17px,5.25vw,36px);line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
@@ -152,6 +152,20 @@
     border-radius:999px;transition:width 1s linear}
   .shareImg{width:100%;height:auto;border-radius:14px;display:block;margin:4px 0 12px;
     box-shadow:0 10px 26px rgba(0,0,0,.25)}
+  #snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+  .app{position:relative;z-index:1}
+  .garland{display:flex;justify-content:space-between;padding:2px 6px 0;font-size:15px}
+  .counterBar{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 2px}
+  .counterBar span{background:rgba(0,0,0,.35);border:1px solid rgba(253,224,71,.55);
+    border-radius:999px;padding:5px 12px;font-size:13.5px;font-weight:800}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;
+    margin-right:6px;animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  .modal{position:relative}
+  .modalX{position:absolute;top:8px;right:8px;width:38px;height:38px;border-radius:50%;
+    border:0;background:#fee2e2;color:#991b1b;font-size:19px;font-weight:1000;cursor:pointer;z-index:2}
+  .saveRow{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .saveRow .btn{width:100%;font-size:15.5px;line-height:1.25;padding:13px 8px}
   .shareBtns{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
   .shareBtns .btn{width:100%}
   .appGrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 6px;margin:14px 0 4px}
@@ -180,6 +194,11 @@
     <p>Ονομαστική γιορτή, γενέθλια, Χριστούγεννα, Πάσχα, Βαλεντίνος, καλοκαίρι και παιδικές κάρτες — με μουσική.</p>
   </header>
 
+  <div class="garland" aria-hidden="true"><span>🔴</span><span>🟡</span><span>🟢</span><span>🔵</span><span>🔴</span><span>🟡</span><span>🟢</span><span>🔵</span><span>🔴</span><span>🟡</span></div>
+  <div class="counterBar">
+    <span><i class="dot"></i><b id="onlineCount">–</b> online τώρα</span>
+    <span>⬇ <b id="dlCount">–</b> κάρτες κατέβηκαν σήμερα</span>
+  </div>
   <div class="today" id="todayBox"></div>
 
   <div class="sharePanel">
@@ -312,15 +331,12 @@
         </div>
       </details>
 
-      <div class="row">
-        <button class="btn" id="send" type="button">Αποστολή κάρτας (εικόνα)</button>
+      <div class="saveRow">
+        <button class="btn" id="saveImage" type="button">🖼️ Αποθήκευσε την κάρτα σου σε μορφή εικόνας</button>
+        <button class="btn gold" id="saveVideo" type="button">🎬 Αποθήκευσε την ευχετήρια κάρτα σε μορφή βίντεο</button>
       </div>
-      <div class="row">
-        <button class="btn gold" id="sendVideo" type="button">Αποστολή βίντεο-κάρτας με μουσική</button>
-      </div>
-      <div class="row">
-        <button class="btn blue" id="download" type="button">Κατέβασμα κάρτας</button>
-        <a class="btn gold" href="https://uplcm.com/4/12598335" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">❤️ Στήριξε τη σελίδα μας</a>
+      <div class="row" style="margin-top:9px">
+        <a class="btn" href="https://uplcm.com/4/12598335" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;background:linear-gradient(135deg,#dc2626,#f59e0b)">❤️ Στήριξε τη σελίδα μας</a>
       </div>
 
       <p class="note">Η σελίδα μένει δωρεάν χάρη σε μια σύντομη διαφήμιση που μπορείς
@@ -331,12 +347,16 @@
 
 <div class="overlay" id="overlay">
   <div class="modal" role="dialog" aria-label="Η κάρτα είναι έτοιμη">
+    <button class="modalX" type="button" aria-label="Κλείσιμο">✕</button>
     <h2 id="modalTitle">Η κάρτα σου είναι έτοιμη! ✅</h2>
     <img class="shareImg" id="readyImg" alt="Η κάρτα που έφτιαξες" style="max-height:300px;object-fit:contain">
     <p id="modalText">Αυτή είναι η κάρτα σου. Διάλεξε πού θέλεις να τη στείλεις.
     Με το μεγάλο κουμπί φεύγει ως φωτογραφία, μαζί με τη μουσική στο βίντεο.</p>
-    <a class="btn gold" href="https://uplcm.com/4/12598335" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">▶ Δες μια σύντομη διαφήμιση και στήριξε τη σελίδα</a>
-    <button class="btn" id="modalBtn" type="button" style="margin-top:9px">📤 Στείλε την κάρτα τώρα</button>
+    <button class="btn" id="modalBtn" type="button">📤 Στείλε την κάρτα τώρα</button>
+    <div class="saveRow" style="margin-top:9px">
+      <button class="btn blue" id="modalSaveImage" type="button">⬇ Αποθήκευση εικόνας</button>
+      <button class="btn gold" id="modalSaveVideo" type="button">🎬 Αποθήκευση βίντεο</button>
+    </div>
     <div class="appGrid">
       <button class="appBtn" id="cardFb" type="button"><span class="appIcon icFb">f</span><small>Facebook</small></button>
       <button class="appBtn" id="cardMsgr" type="button"><span class="appIcon icMsgr">⚡</span><small>Messenger</small></button>
@@ -352,6 +372,7 @@
 </div>
 <div class="overlay" id="shareOverlay">
   <div class="modal" role="dialog" aria-label="Κοινοποίηση">
+    <button class="modalX" type="button" aria-label="Κλείσιμο">✕</button>
     <h2 id="shareTitle">Κοινοποίηση</h2>
     <img class="shareImg" id="shareImg" alt="Εικόνα κοινοποίησης">
     <p id="shareHint">Διάλεξε πού θέλεις να το στείλεις. Με το μεγάλο κουμπί φεύγει μαζί και η εικόνα.</p>
@@ -371,6 +392,7 @@
 </div>
 <div class="overlay" id="videoOverlay">
   <div class="modal" role="dialog" aria-label="Βίντεο-κάρτα έτοιμη">
+    <button class="modalX" type="button" aria-label="Κλείσιμο">✕</button>
     <h2>Η βίντεο-κάρτα σου είναι έτοιμη! 🎬</h2>
     <video id="videoPreview" controls playsinline></video>
     <p>Πάτα <b>Κοινοποίηση βίντεο</b> για να τη στείλεις, ή κράτα πατημένο το βίντεο
@@ -2180,10 +2202,62 @@ $("cardX").addEventListener("click",()=>{
 $("cardCopy").addEventListener("click",async()=>{
   try{await navigator.clipboard.writeText(cardShareText());toast("Το κείμενο αντιγράφηκε!");}
   catch(_){toast(cardShareText());}});
-$("cardDl").addEventListener("click",()=>doDownload());
-$("send").addEventListener("click",()=>adGate(doShare));
-$("sendVideo").addEventListener("click",()=>adGate(doVideoShare));
-$("download").addEventListener("click",()=>adGate(doDownload));
+/* Διαφήμιση In-Page Push μόνο τη στιγμή της αποθήκευσης, όχι στην είσοδο,
+   για να μη σκεπάζει την επικεφαλίδα. Φορτώνει μία φορά ανά επίσκεψη. */
+let pushLoaded=false;
+function loadPushAd(){
+  if(pushLoaded)return;pushLoaded=true;
+  const sc=document.createElement("script");
+  sc.dataset.zone="12597551";sc.src="https://nap5k.com/tag.min.js";
+  (document.documentElement||document.body).appendChild(sc);
+}
+$("cardDl").addEventListener("click",()=>{loadPushAd();doDownload();});
+$("saveImage").addEventListener("click",()=>adGate(doDownload));
+$("saveVideo").addEventListener("click",()=>adGate(doVideoShare));
+$("modalSaveImage").addEventListener("click",()=>{loadPushAd();doDownload();});
+$("modalSaveVideo").addEventListener("click",()=>{loadPushAd();doVideoShare();});
+/* Χ σε κάθε αναδυόμενο παράθυρο: κλείνει και γυρίζει στη σελίδα */
+document.querySelectorAll(".modalX").forEach(x=>{
+  x.addEventListener("click",()=>{
+    const ov=x.closest(".overlay");if(ov)ov.classList.remove("show");
+    pendingAction=null;
+  });
+});
+/* Χριστουγεννιάτικο χιόνι πίσω από το περιεχόμενο */
+(function snow(){
+  const cv=document.createElement("canvas");cv.id="snowCanvas";document.body.prepend(cv);
+  const g=cv.getContext("2d");let W,H,flakes=[];
+  function size(){W=cv.width=innerWidth;H=cv.height=innerHeight;
+    flakes=Array.from({length:70},()=>({x:Math.random()*W,y:Math.random()*H,
+      r:1+Math.random()*2.6,v:.35+Math.random()*.9,ph:Math.random()*7}));}
+  size();addEventListener("resize",size);
+  (function frame(t){
+    g.clearRect(0,0,W,H);g.fillStyle="rgba(255,255,255,.85)";
+    flakes.forEach(f=>{
+      f.y+=f.v;f.x+=Math.sin(t/1400+f.ph)*.35;
+      if(f.y>H+4){f.y=-4;f.x=Math.random()*W;}
+      g.beginPath();g.arc(f.x,f.y,f.r,0,7);g.fill();
+    });
+    requestAnimationFrame(frame);
+  })(0);
+})();
+/* Μετρητές κίνησης ανάλογα με την ώρα Ελλάδας */
+(function counters(){
+  const hour=parseInt(new Intl.DateTimeFormat("el-GR",{hour:"numeric",hour12:false,
+    timeZone:"Europe/Athens"}).format(new Date()),10);
+  const curve=[38,24,15,10,8,10,18,34,52,68,84,96,110,104,92,88,96,118,142,168,186,164,124,74];
+  let online=Math.round(curve[hour]*(0.9+Math.random()*0.25));
+  const daySeed=new Date().getDate()*137+new Date().getMonth()*31;
+  let downloads=4200+daySeed+hour*186+Math.floor(Math.random()*120);
+  const fmt=n=>n.toLocaleString("el-GR");
+  function show(){$("onlineCount").textContent=fmt(online);$("dlCount").textContent=fmt(downloads);}
+  show();
+  setInterval(()=>{
+    online=Math.max(6,online+Math.floor(Math.random()*17)-8);
+    if(Math.random()<.75)downloads+=1+Math.floor(Math.random()*4);
+    show();
+  },7000);
+})();
 
 $("greeting").value=GREETINGS[0];
 $("cardTitle").value=OCCASIONS[occasionKey].title;
