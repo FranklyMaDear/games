@@ -424,10 +424,10 @@
     <img class="shareImg" id="readyImg" alt="Η κάρτα που έφτιαξες" style="max-height:300px;object-fit:contain">
     <p id="modalText">Αυτή είναι η κάρτα σου. Διάλεξε πού θέλεις να τη στείλεις.
     Με το μεγάλο κουμπί φεύγει ως φωτογραφία, μαζί με τη μουσική στο βίντεο.</p>
-    <button class="btn" id="modalBtn" type="button">📤 Στείλε την κάρτα τώρα</button>
+    <button class="btn" id="modalBtn" type="button">📤 Κοινοποίησε την κάρτα</button>
     <div style="margin-top:9px">
-      <button class="btn blue" id="modalSaveImage" type="button" style="width:100%">⬇ Κατέβασε τη φωτογραφία</button>
-      <button class="btn gold" id="modalSaveVideo" type="button" style="width:100%">🎬 Αποθήκευση βίντεο</button>
+      <button class="btn blue" id="modalSaveImage" type="button" style="width:100%">⬇ Αποθήκευσε την κάρτα</button>
+      <button class="btn gold" id="modalSaveVideo" type="button" style="width:100%">⬇ Αποθήκευσε το βίντεο</button>
     </div>
     <div class="appGrid">
       <button class="appBtn" id="cardFb" type="button"><span class="appIcon icFb">f</span><small>Facebook</small></button>
@@ -1244,10 +1244,6 @@ function draw(t){
       ctx.strokeRect(b.x,b.y,b.x2-b.x,b.y2-b.y);ctx.setLineDash([]);
     }
   }
-  ctx.font="600 27px Manrope, sans-serif";ctx.fillStyle=style.ink;ctx.globalAlpha=.75;
-  ctx.textAlign="center";
-  ctx.fillText("Φτιάξε κι εσύ δωρεάν κάρτα: franklymadear.github.io/games/cards",W/2,H-42);
-  ctx.globalAlpha=1;
   stickers.forEach((s,i)=>{
     const moving=animT!==null&&i!==selectedSticker&&i!==dragging;
     const dx=moving?sway(i*1.8,5):0,dy=moving?bob(i*1.5,6):0;
@@ -1921,7 +1917,7 @@ $("customMusicRemove").onclick=()=>{
 
 /* Διαφημίσεις Monetag: In-Page Push στο head + Direct Link κουμπί
    στο παράθυρο της έτοιμης κάρτας. Το κατέβασμα δεν μπλοκάρει ποτέ. */
-let adUnlockedUntil=0,pendingAction=null;
+let adUnlockedUntil=0,pendingAction=null,pendingKind="image",readyBlob=null;
 
 /* ===== Κοινοποιήσεις με δικό τους τίτλο και λογότυπο =====
    1) «Ποιος γιορτάζει σήμερα»  2) «Ευχετήριες Κάρτες για Κάθε Γιορτή».
@@ -2094,7 +2090,7 @@ function canvasBlob(){
   return new Promise(res=>canvas.toBlob(b=>{exporting=false;draw();res(b);},"image/png"));
 }
 async function doShare(){
-  const blob=await canvasBlob();
+  const blob=readyBlob||await canvasBlob();
   const file=new File([blob],"euxetiria-karta.png",{type:"image/png"});
   if(navigator.canShare&&navigator.canShare({files:[file]})){
     try{await navigator.share({files:[file],title:"Ευχετήρια κάρτα",text:caption()});
@@ -2297,7 +2293,9 @@ function fireworksBurst(){
 }
 async function adGate(action,kind){
   loadPushAd(); /* η διαφήμιση εμφανίζεται με το πάτημα αποθήκευσης */
-  pendingAction=action;
+  pendingAction=action;pendingKind=kind;
+  $("modalBtn").textContent=kind==="video"?"📤 Κοινοποίησε το βίντεο":"📤 Κοινοποίησε την κάρτα";
+  readyBlob=null;canvasBlob().then(b=>readyBlob=b).catch(()=>{});
   /* Η κάρτα είναι ήδη έτοιμη. Δείχνουμε πρώτα αυτό, χωρίς αντίστροφη
      μέτρηση, και το κουμπί αποστολής είναι διαθέσιμο αμέσως. */
   $("modalSaveImage").style.display=kind==="video"?"none":"";
@@ -2307,8 +2305,8 @@ async function adGate(action,kind){
   adUnlockedUntil=Date.now()+10*60*1000;
 }
 $("modalBtn").addEventListener("click",async()=>{loadPushAd();
-  $("overlay").classList.remove("show");
-  if(pendingAction){const a=pendingAction;pendingAction=null;await a();}
+  if(pendingKind==="video"){await doVideoShare();}
+  else{await doShare();}
 });
 $("modalClose").addEventListener("click",()=>{
   $("overlay").classList.remove("show");
