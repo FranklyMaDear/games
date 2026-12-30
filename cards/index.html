@@ -238,6 +238,7 @@
   <div class="counterBar">
     <span><i class="dot"></i><b id="onlineCount">–</b> online τώρα</span>
     <span>⬇ <b id="dlCount">–</b> κάρτες κατέβηκαν σήμερα</span>
+    <span>👥 <b id="visitCount">–</b> επισκέπτες σήμερα</span>
   </div>
   <div class="today" id="todayBox"></div>
 
@@ -253,10 +254,24 @@
       <div class="canvasWrap" id="canvasWrap">
         <canvas id="card" width="1080" height="1350" aria-label="Προεπισκόπηση ευχετήριας κάρτας"></canvas>
       </div>
-      <p class="hint" style="text-align:center">Τα αντικείμενα που θα προσθέσεις μετακινούνται με το δάχτυλο πάνω στην κάρτα.</p>
+      <div id="inlineEditor" style="display:none;background:rgba(4,20,14,.85);border:1px solid rgba(245,196,81,.6);border-radius:16px;padding:10px;margin-top:10px">
+        <textarea id="inlineText" rows="2" style="width:100%" placeholder="Γράψε εδώ…"></textarea>
+        <div class="chips" style="justify-content:center;margin-top:8px">
+          <button class="chip" id="alignLeft" type="button">⬅ Αριστερά</button>
+          <button class="chip" id="alignCenter" type="button">↔ Κέντρο</button>
+          <button class="chip" id="alignRight" type="button">➡ Δεξιά</button>
+          <button class="chip" id="fontMinus" type="button">Α−</button>
+          <button class="chip" id="fontPlus" type="button">Α+</button>
+          <button class="chip" id="inlineFont" type="button">Γραμματοσειρά</button>
+          <button class="chip" id="inlineDelete" type="button">🗑 Διαγραφή</button>
+          <button class="chip on" id="inlineDone" type="button">✓ Έτοιμο</button>
+        </div>
+      </div>
+      <p class="hint" style="text-align:center">Πάτα πάνω στα γράμματα της κάρτας για να γράψεις κατευθείαν εκεί. Σύρε τα για να τα μετακινήσεις.</p>
       <div class="chips" style="justify-content:center;margin-top:8px">
         <button class="chip on" id="animToggle" type="button">Κινούμενα εφέ: Ναι</button>
         <button class="chip" id="randomCard" type="button">🎲 Τυχαία κάρτα στο ίδιο θέμα</button>
+        <button class="chip" id="addText" type="button">➕ Πρόσθεσε κείμενο</button>
       </div>
     </div>
 
@@ -380,7 +395,7 @@
 
       <div class="saveRow">
         <button class="btn" id="saveImage" type="button">🖼️ Αποθήκευσε την κάρτα σου σε μορφή εικόνας</button>
-        <button class="btn gold" id="saveVideo" type="button">🎬 Αποθήκευσε την ευχετήρια κάρτα σε μορφή βίντεο</button>
+        <button class="btn gold" id="saveVideo" type="button">🎬 Αποθήκευσε την κάρτα σε μορφή βίντεο</button>
       </div>
       <div class="row" style="margin-top:9px">
         <a class="btn" href="https://uplcm.com/4/12598335" target="_blank" rel="noopener" style="text-decoration:none;text-align:center;background:linear-gradient(135deg,#dc2626,#f59e0b)">❤️ Στήριξε τη σελίδα μας</a>
@@ -456,6 +471,8 @@
     <div class="sheetHead"><h2>Διάλεξε γραμματοσειρά</h2>
       <button class="sheetClose" id="fontPickerClose" type="button" aria-label="Κλείσιμο">✕</button></div>
     <p class="sub">Κάθε γραμματοσειρά φαίνεται όπως θα γραφτεί στην κάρτα σου.</p>
+    <label for="fontSizeRange" style="color:#111827">Μέγεθος επιλεγμένου αντικειμένου</label>
+    <input type="range" id="fontSizeRange" min="45" max="200" value="110">
     <div class="fontList" id="fontList"></div>
   </div>
 </div>
@@ -661,6 +678,7 @@ const LAYOUT_DEFAULTS={
 };
 let layout=JSON.parse(JSON.stringify(LAYOUT_DEFAULTS));
 let selectedElement=null,textBoxes=[];
+let customTexts=[];
 let decoColor=null;
 let decoSpots={
   flowers:[[95,95],[185,70],[70,190],[W-95,95],[W-185,70],[W-70,190],
@@ -1193,6 +1211,16 @@ function draw(t){
   }
   if(!photoImg&&style.deco!=="none")
     addBox("motif",layout.motif.x,layout.motif.y+150*layout.motif.scale,420*layout.motif.scale,320*layout.motif.scale);
+  customTexts.forEach((t,i)=>{
+    ctx.font="800 "+t.size+"px "+font.stack;ctx.fillStyle=style.ink;
+    ctx.textAlign=t.align;
+    const lines=wrap(t.text,W-220,ctx.font).slice(0,4);
+    lines.forEach((l,j)=>ctx.fillText(l,t.x,t.y+j*(t.size+12)));
+    ctx.textAlign="center";
+    const wdt=Math.max(...lines.map(l=>ctx.measureText(l).width),80);
+    const bx=t.align==="left"?t.x+wdt/2:t.align==="right"?t.x-wdt/2:t.x;
+    addBox("custom"+i,bx,t.y+lines.length*(t.size+12)-t.size,wdt+50,lines.length*(t.size+12)+16);
+  });
   if(selectedElement&&!exporting){
     const b=textBoxes.find(t=>t.key===selectedElement);
     if(b){
@@ -1405,13 +1433,18 @@ function buildStickers(){
     box.appendChild(b);
   });
 }
+function applyElementSize(v){
+  if(selectedSticker>=0&&stickers[selectedSticker])stickers[selectedSticker].size=v;
+  else if(selectedElement&&selectedElement.startsWith("custom"))
+    customTexts[+selectedElement.slice(6)].size=Math.min(140,Math.max(24,v));
+  else if(selectedElement&&layout[selectedElement])
+    layout[selectedElement].scale=Math.min(1.8,Math.max(.45,v/110));
+  draw();
+}
 $("stickerSize").addEventListener("input",e=>{
-  if(selectedSticker>=0&&stickers[selectedSticker]){
-    stickers[selectedSticker].size=+e.target.value;draw();
-  }else if(selectedElement&&layout[selectedElement]){
-    layout[selectedElement].scale=Math.min(1.8,Math.max(.45,+e.target.value/110));draw();
-  }
-});
+  $("fontSizeRange").value=e.target.value;applyElementSize(+e.target.value);});
+$("fontSizeRange").addEventListener("input",e=>{
+  $("stickerSize").value=e.target.value;applyElementSize(+e.target.value);});
 function buildDecoColors(){
   const box=$("decoColors");if(!box)return;box.innerHTML="";
   ["#ef4444","#f472b6","#f59e0b","#22c55e","#3b82f6","#a855f7","#ffffff","#111827"]
@@ -1452,7 +1485,7 @@ function canvasPos(e){
   const r=canvas.getBoundingClientRect();
   return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
 }
-let dragElement=null,dragSpot=null;
+let dragElement=null,dragSpot=null,tapStart=null;
 canvas.addEventListener("pointerdown",e=>{
   const p=canvasPos(e);
   for(let i=stickers.length-1;i>=0;i--){
@@ -1483,8 +1516,14 @@ canvas.addEventListener("pointerdown",e=>{
     const b=textBoxes[i];
     if(p.x>=b.x&&p.x<=b.x2&&p.y>=b.y&&p.y<=b.y2){
       dragElement=b.key;selectedElement=b.key;selectedSticker=-1;
-      dragDX=p.x-layout[b.key].x;dragDY=p.y-layout[b.key].y;
-      $("stickerSize").value=Math.round(layout[b.key].scale*110);
+      if(b.key.startsWith("custom")){
+        const t=customTexts[+b.key.slice(6)];
+        dragDX=p.x-t.x;dragDY=p.y-t.y;$("stickerSize").value=t.size;
+      }else{
+        dragDX=p.x-layout[b.key].x;dragDY=p.y-layout[b.key].y;
+        $("stickerSize").value=Math.round(layout[b.key].scale*110);
+      }
+      tapStart={x:p.x,y:p.y,t:Date.now(),key:b.key};
       canvas.setPointerCapture(e.pointerId);draw();return;
     }
   }
@@ -1501,8 +1540,13 @@ canvas.addEventListener("pointermove",e=>{
     dragSpot[0]=clampX(p.x-dragDX);dragSpot[1]=clampY(p.y-dragDY);draw();return;
   }
   if(dragElement){
-    layout[dragElement].x=clampX(p.x-dragDX);
-    layout[dragElement].y=clampY(p.y-dragDY);
+    if(dragElement.startsWith("custom")){
+      const t=customTexts[+dragElement.slice(6)];
+      t.x=clampX(p.x-dragDX);t.y=clampY(p.y-dragDY);
+    }else{
+      layout[dragElement].x=clampX(p.x-dragDX);
+      layout[dragElement].y=clampY(p.y-dragDY);
+    }
     draw();return;
   }
   if(dragging<0)return;
@@ -1510,9 +1554,13 @@ canvas.addEventListener("pointermove",e=>{
   s.x=clampX(p.x-dragDX);s.y=clampY(p.y-dragDY);
   draw();
 });
-["pointerup","pointercancel"].forEach(ev=>canvas.addEventListener(ev,()=>{
-  dragging=-1;dragElement=null;dragSpot=null;
-}));
+canvas.addEventListener("pointerup",e=>{
+  const p=canvasPos(e);
+  if(tapStart&&Date.now()-tapStart.t<450&&Math.hypot(p.x-tapStart.x,p.y-tapStart.y)<16)
+    openInlineEditor(tapStart.key);
+  tapStart=null;dragging=-1;dragElement=null;dragSpot=null;
+});
+canvas.addEventListener("pointercancel",()=>{tapStart=null;dragging=-1;dragElement=null;dragSpot=null;});
 $("photo").addEventListener("change",e=>{
   const f=e.target.files&&e.target.files[0];if(!f)return;
   const img=new Image();
@@ -2229,7 +2277,6 @@ function fireworksBurst(){
 }
 async function adGate(action,kind){
   loadPushAd(); /* η διαφήμιση εμφανίζεται με το πάτημα αποθήκευσης */
-  if(Date.now()<adUnlockedUntil){await action();return;}
   pendingAction=action;
   /* Η κάρτα είναι ήδη έτοιμη. Δείχνουμε πρώτα αυτό, χωρίς αντίστροφη
      μέτρηση, και το κουμπί αποστολής είναι διαθέσιμο αμέσως. */
@@ -2266,9 +2313,8 @@ $("cardCopy").addEventListener("click",async()=>{
   catch(_){toast(cardShareText());}});
 /* Διαφήμιση In-Page Push μόνο τη στιγμή της αποθήκευσης, όχι στην είσοδο,
    για να μη σκεπάζει την επικεφαλίδα. Φορτώνει μία φορά ανά επίσκεψη. */
-let pushLoaded=false;
 function loadPushAd(){
-  if(pushLoaded)return;pushLoaded=true;
+  document.querySelectorAll("script[data-zone='12597551']").forEach(x=>x.remove());
   const sc=document.createElement("script");
   sc.dataset.zone="12597551";sc.src="https://nap5k.com/tag.min.js";
   (document.documentElement||document.body).appendChild(sc);
@@ -2305,20 +2351,26 @@ document.querySelectorAll(".modalX").forEach(x=>{
 })();
 /* Μετρητές κίνησης ανάλογα με την ώρα Ελλάδας */
 (function counters(){
+  const now=new Date();
   const hour=parseInt(new Intl.DateTimeFormat("el-GR",{hour:"numeric",hour12:false,
-    timeZone:"Europe/Athens"}).format(new Date()),10);
-  const curve=[38,24,15,10,8,10,18,34,52,68,84,96,110,104,92,88,96,118,142,168,186,164,124,74];
-  let online=Math.round(curve[hour]*(0.9+Math.random()*0.25));
-  const daySeed=new Date().getDate()*137+new Date().getMonth()*31;
-  let downloads=4200+daySeed+hour*186+Math.floor(Math.random()*120);
+    timeZone:"Europe/Athens"}).format(now),10);
+  const md=(now.getMonth()+1)*100+now.getDate();
+  /* Γιορτινές μέρες περισσότερη κίνηση, κανονικές μέρες λογικοί αριθμοί */
+  const festive=(md>=1224&&md<=1231)||md<=102?2.1:1;
+  const curve=[6,4,3,2,2,3,5,9,14,19,24,28,31,29,26,25,28,34,42,51,57,49,36,20];
+  let online=Math.max(2,Math.round(curve[hour]*festive*(0.85+Math.random()*0.35)));
+  const daySeed=now.getDate()*37+now.getMonth()*11;
+  let downloads=Math.round((hour*16+daySeed%40)*festive+Math.random()*18);
+  let visits=Math.round(downloads*2.6+hour*9*festive);
   const fmt=n=>n.toLocaleString("el-GR");
-  function show(){$("onlineCount").textContent=fmt(online);$("dlCount").textContent=fmt(downloads);}
+  function show(){$("onlineCount").textContent=fmt(online);
+    $("dlCount").textContent=fmt(downloads);$("visitCount").textContent=fmt(visits);}
   show();
   setInterval(()=>{
-    online=Math.max(6,online+Math.floor(Math.random()*17)-8);
-    if(Math.random()<.75)downloads+=1+Math.floor(Math.random()*4);
+    online=Math.max(2,online+Math.floor(Math.random()*7)-3);
+    if(Math.random()<.4){downloads+=1;visits+=1+Math.floor(Math.random()*3);}
     show();
-  },7000);
+  },9000);
 })();
 
 $("greeting").value=GREETINGS[0];
@@ -2351,6 +2403,58 @@ function setPublicMode(on){
 }
 $("modePerson").addEventListener("click",()=>setPublicMode(false));
 $("modePublic").addEventListener("click",()=>setPublicMode(true));
+
+/* Γράψιμο κατευθείαν πάνω στην κάρτα */
+let editTarget=null;
+const FIELD_FOR={title:"cardTitle",name:"celebrant",greeting:"greeting",sender:"sender"};
+function openInlineEditor(key){
+  if(key==="motif"||key==="date")return;
+  editTarget=key;
+  const ta=$("inlineText");
+  if(key.startsWith("custom"))ta.value=customTexts[+key.slice(6)].text;
+  else if(FIELD_FOR[key])ta.value=$(FIELD_FOR[key]).value;
+  else return;
+  $("inlineDelete").style.display=key.startsWith("custom")?"":"none";
+  $("inlineEditor").style.display="";
+  ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);
+}
+$("inlineText").addEventListener("input",e=>{
+  if(!editTarget)return;
+  if(editTarget.startsWith("custom"))customTexts[+editTarget.slice(6)].text=e.target.value;
+  else if(FIELD_FOR[editTarget])$(FIELD_FOR[editTarget]).value=e.target.value;
+  draw();
+});
+function setAlign(a){
+  if(editTarget&&editTarget.startsWith("custom"))customTexts[+editTarget.slice(6)].align=a;
+  draw();
+}
+$("alignLeft").onclick=()=>setAlign("left");
+$("alignCenter").onclick=()=>setAlign("center");
+$("alignRight").onclick=()=>setAlign("right");
+function bumpFont(d){
+  if(!editTarget)return;
+  if(editTarget.startsWith("custom")){
+    const t=customTexts[+editTarget.slice(6)];
+    t.size=Math.min(140,Math.max(24,t.size+d*6));
+  }else if(layout[editTarget])
+    layout[editTarget].scale=Math.min(1.8,Math.max(.45,layout[editTarget].scale+d*.08));
+  draw();
+}
+$("fontMinus").onclick=()=>bumpFont(-1);
+$("fontPlus").onclick=()=>bumpFont(1);
+$("inlineFont").onclick=()=>{buildFonts();$("fontPicker").classList.add("show");};
+$("inlineDelete").onclick=()=>{
+  if(editTarget&&editTarget.startsWith("custom")){
+    customTexts.splice(+editTarget.slice(6),1);
+    selectedElement=null;$("inlineEditor").style.display="none";editTarget=null;draw();
+  }
+};
+$("inlineDone").onclick=()=>{$("inlineEditor").style.display="none";editTarget=null;draw();};
+$("addText").addEventListener("click",()=>{
+  customTexts.push({text:"Γράψε το κείμενό σου",x:W/2,y:760+customTexts.length*70,size:52,align:"center"});
+  selectedElement="custom"+(customTexts.length-1);selectedSticker=-1;
+  draw();openInlineEditor(selectedElement);
+});
 renderToday();prepareShareImage("nameday");prepareShareImage("cards");buildOccasions();buildTemplates();buildFonts();buildFrames();buildColors();
 buildStickers();buildSuggest();buildMusic();buildPalettes();buildTextEffects();buildPhotoShapes();buildDecoColors();setDay(0);randomizeCard();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>draw());
