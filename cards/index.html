@@ -226,6 +226,12 @@
     padding:11px 18px;font-weight:800;font-size:14.5px;transition:transform .3s;max-width:92vw;text-align:center}
   .toast.show{transform:translateX(-50%)}
 </style>
+<meta name="theme-color" content="#0b3d2e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ευχετήριες Κάρτες">
+<link rel="apple-touch-icon" href="og-kartes.png">
+<link rel="manifest" href='data:application/manifest+json,{"name":"Ευχετήριες Κάρτες","short_name":"Κάρτες","start_url":".","display":"standalone","background_color":"%230b3d2e","theme_color":"%230b3d2e","icons":[{"src":"og-kartes.png","sizes":"1200x630","type":"image/png"}]}'>
 </head>
 <body>
 <div class="app">
@@ -239,6 +245,7 @@
     <span><i class="dot"></i><b id="onlineCount">–</b> online τώρα</span>
     <span>⬇ <b id="dlCount">–</b> κάρτες κατέβηκαν σήμερα</span>
     <span>👥 <b id="visitCount">–</b> επισκέπτες σήμερα</span>
+    <span id="countdownPill">🎆 <b id="countdown">–</b></span>
   </div>
   <div class="today" id="todayBox"></div>
 
@@ -272,6 +279,9 @@
         <button class="chip on" id="animToggle" type="button">Κινούμενα εφέ: Ναι</button>
         <button class="chip" id="randomCard" type="button">🎲 Τυχαία κάρτα στο ίδιο θέμα</button>
         <button class="chip" id="addText" type="button">➕ Πρόσθεσε κείμενο</button>
+        <button class="chip" id="undoBtn" type="button">↩ Αναίρεση</button>
+        <button class="chip" id="tomorrowBtn" type="button">📅 Κάρτα για αύριο</button>
+        <button class="chip" id="installBtn" type="button">📱 Βάλ' τη στο κινητό</button>
       </div>
     </div>
 
@@ -630,6 +640,12 @@ const TEMPLATES=[
  {name:"Ανοιξιάτικο Πάσχα",cats:["easter"],bg1:"#fefce8",bg2:"#fef08a",main:"#a16207",ink:"#422006",soft:"#84cc16",deco:"flowers",frame:"double",font:"garamond"},
  {name:"Ροζ Βαλεντίνος",cats:["valentine"],bg1:"#fdf2f8",bg2:"#fbcfe8",main:"#be185d",ink:"#500724",soft:"#ec4899",deco:"hearts",frame:"corners",font:"mynerve"},
  {name:"Τούρτα Πάρτι",cats:["birthday","kids"],bg1:"#fffbeb",bg2:"#fde68a",main:"#b45309",ink:"#451a03",soft:"#f59e0b",deco:"confetti",frame:"dashed",font:"playpen"},
+ {name:"Μεσάνυχτα",cats:["newyear"],bg1:"#020617",bg2:"#1e293b",main:"#fde68a",ink:"#ffffff",soft:"#f59e0b",deco:"fireworks",frame:"double",font:"didot",pattern:"dots"},
+ {name:"Σαμπάνια",cats:["newyear","birthday"],bg1:"#451a03",bg2:"#78350f",main:"#fef3c7",ink:"#ffffff",soft:"#fbbf24",deco:"stars",frame:"corners",font:"garamond"},
+ {name:"Ρολόι 2027",cats:["newyear"],bg1:"#111827",bg2:"#374151",main:"#fde68a",ink:"#ffffff",soft:"#f472b6",deco:"confetti",frame:"thick",font:"advent"},
+ {name:"Χρυσά Αστέρια",cats:["newyear","christmas"],bg1:"#1c1917",bg2:"#44403c",main:"#fde68a",ink:"#ffffff",soft:"#f59e0b",deco:"stars",frame:"double",font:"didot",pattern:"dots"},
+ {name:"Μπλε Πρωτοχρονιά",cats:["newyear"],bg1:"#172554",bg2:"#1d4ed8",main:"#dbeafe",ink:"#ffffff",soft:"#93c5fd",deco:"snow",frame:"corners",font:"comfortaa"},
+ {name:"Ροζ Γιορτή",cats:["newyear","birthday"],bg1:"#500724",bg2:"#9d174d",main:"#fce7f3",ink:"#ffffff",soft:"#f9a8d4",deco:"fireworks",frame:"dashed",font:"playpen"},
  {name:"Κομφετί Γενεθλίων",cats:["birthday","newyear"],bg1:"#eef2ff",bg2:"#c7d2fe",main:"#4338ca",ink:"#1e1b4b",soft:"#818cf8",deco:"confetti",frame:"simple",font:"comfortaa"},
  {name:"Τροπικό Καλοκαίρι",cats:["summer"],bg1:"#ecfeff",bg2:"#a5f3fc",main:"#0e7490",ink:"#164e63",soft:"#fb923c",deco:"sun",frame:"simple",font:"comfortaa"},
  {name:"Ουράνιο Τόξο",cats:["kids","birthday","easter"],bg1:"#ffffff",bg2:"#fef9c3",main:"#7c3aed",ink:"#312e81",soft:"#f472b6",deco:"rainbow",frame:"dashed",font:"playpen"},
@@ -1228,6 +1244,10 @@ function draw(t){
       ctx.strokeRect(b.x,b.y,b.x2-b.x,b.y2-b.y);ctx.setLineDash([]);
     }
   }
+  ctx.font="600 27px Manrope, sans-serif";ctx.fillStyle=style.ink;ctx.globalAlpha=.75;
+  ctx.textAlign="center";
+  ctx.fillText("Φτιάξε κι εσύ δωρεάν κάρτα: franklymadear.github.io/games/cards",W/2,H-42);
+  ctx.globalAlpha=1;
   stickers.forEach((s,i)=>{
     const moving=animT!==null&&i!==selectedSticker&&i!==dragging;
     const dx=moving?sway(i*1.8,5):0,dy=moving?bob(i*1.5,6):0;
@@ -2454,6 +2474,77 @@ $("addText").addEventListener("click",()=>{
   customTexts.push({text:"Γράψε το κείμενό σου",x:W/2,y:760+customTexts.length*70,size:52,align:"center"});
   selectedElement="custom"+(customTexts.length-1);selectedSticker=-1;
   draw();openInlineEditor(selectedElement);
+});
+/* Αντίστροφη μέτρηση αλλαγής χρόνου */
+(function(){
+  function tick(){
+    const now=new Date();
+    const target=new Date(now.getFullYear()+1,0,1);
+    let diff=Math.max(0,target-now);
+    const d=Math.floor(diff/86400000),h=Math.floor(diff/3600000)%24,
+          m=Math.floor(diff/60000)%60,sec=Math.floor(diff/1000)%60;
+    $("countdown").textContent="Αλλαγή χρόνου σε "+d+"μ "+h+"ω "+m+"λ "+sec+"δ";
+  }
+  tick();setInterval(tick,1000);
+})();
+/* Κάρτα για αύριο */
+$("tomorrowBtn").addEventListener("click",()=>{
+  const b=namesFor(new Date(Date.now()+86400000));
+  setOccasion("nameday");
+  if(b.length){$("celebrant").value=b[0];renderNames();}
+  draw();window.scrollTo({top:0,behavior:"smooth"});
+  toast(b.length?("Αύριο γιορτάζει: "+b.join(", ")):"Αύριο δεν έχει καταχωρημένη γιορτή.");
+});
+/* Αυτόματη εποχή */
+(function season(){
+  const now=new Date(),md=(now.getMonth()+1)*100+now.getDate();
+  let bg,garland;
+  if(md>=1220||md<=106){bg="radial-gradient(1200px 700px at 50% -10%,#14532d 0%,#0b3d2e 45%,#04150f 100%)";garland="🎄 ✨ 🎁 ✨ 🎆 ✨ 🎄";}
+  else if(md>=210&&md<=214){bg="radial-gradient(1200px 700px at 50% -10%,#831843 0%,#500724 50%,#2a0412 100%)";garland="❤️ 💌 ❤️ 🌹 ❤️ 💌 ❤️";}
+  else if(md>=401&&md<=430){bg="radial-gradient(1200px 700px at 50% -10%,#365314 0%,#1a2e05 55%,#0c1602 100%)";garland="🌷 🐣 🌼 🥚 🌷 🐣 🌼";}
+  else if(md>=601&&md<=831){bg="radial-gradient(1200px 700px at 50% -10%,#075985 0%,#082f49 55%,#041824 100%)";garland="☀️ 🌊 🐚 🌴 ☀️ 🌊 🐚";}
+  else{bg="radial-gradient(1200px 700px at 50% -10%,#1e3a5f 0%,#0f2748 55%,#060f1e 100%)";garland="✨ 🎉 ✨ 💌 ✨ 🎉 ✨";}
+  document.body.style.background=bg;
+  const g=document.querySelector(".garland");if(g)g.textContent=garland;
+})();
+/* Πρόχειρη κάρτα + αναίρεση */
+let undoStack=[];
+function snapshot(){
+  return JSON.stringify({c:$("celebrant").value,g:$("greeting").value,
+    s:$("sender").value,t:$("cardTitle").value,ct:customTexts});
+}
+function restoreSnap(j){
+  const o=JSON.parse(j);
+  $("celebrant").value=o.c;$("greeting").value=o.g;$("sender").value=o.s;
+  $("cardTitle").value=o.t;customTexts=o.ct||[];renderNames();draw();
+}
+let snapTimer=null;
+document.addEventListener("input",e=>{
+  if(!["celebrant","greeting","sender","cardTitle","inlineText"].includes(e.target.id))return;
+  clearTimeout(snapTimer);
+  snapTimer=setTimeout(()=>{
+    undoStack.push(snapshot());if(undoStack.length>25)undoStack.shift();
+    try{localStorage.setItem("kartaDraft",snapshot());}catch(err){}
+  },600);
+});
+$("undoBtn").addEventListener("click",()=>{
+  if(undoStack.length<2){toast("Δεν υπάρχει κάτι για αναίρεση.");return;}
+  undoStack.pop();restoreSnap(undoStack[undoStack.length-1]);
+  toast("Έγινε αναίρεση.");
+});
+try{
+  const draft=localStorage.getItem("kartaDraft");
+  if(draft){const o=JSON.parse(draft);
+    if(o.s)$("sender").value=o.s;
+    if(o.ct&&o.ct.length)customTexts=o.ct;
+  }
+}catch(err){}
+/* Εγκατάσταση σαν εφαρμογή */
+let deferredInstall=null;
+window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferredInstall=e;});
+$("installBtn").addEventListener("click",async()=>{
+  if(deferredInstall){deferredInstall.prompt();deferredInstall=null;return;}
+  toast("Στο iPhone: πάτα Κοινοποίηση και μετά «Προσθήκη στην αφετηρία».");
 });
 renderToday();prepareShareImage("nameday");prepareShareImage("cards");buildOccasions();buildTemplates();buildFonts();buildFrames();buildColors();
 buildStickers();buildSuggest();buildMusic();buildPalettes();buildTextEffects();buildPhotoShapes();buildDecoColors();setDay(0);randomizeCard();
