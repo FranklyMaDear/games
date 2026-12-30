@@ -291,8 +291,7 @@
         <button class="btn" id="quickSaveImage" type="button">🖼️ Αποθήκευσε την κάρτα</button>
         <button class="btn gold" id="quickSaveVideo" type="button">🎬 Αποθήκευσε σε βίντεο</button>
       </div>
-      <p class="hint" style="text-align:center;margin-top:10px">Αφαίρεσε ό,τι δεν θες από την κάρτα:</p>
-      <div class="chips" style="justify-content:center" id="hideChips"></div>
+      <p class="hint" style="text-align:center;margin-top:10px">Πάτα ένα στοιχείο της κάρτας: με το ✕ το σβήνεις, με το + και − μεγαλώνεις ή μικραίνεις τα γράμματα.</p>
       <p class="hint" style="text-align:center;margin-top:8px">Κινούμενο εφέ κάρτας:</p>
       <div class="chips" style="justify-content:center" id="effectChips"></div>
       <div class="shareBtns" style="display:none">
@@ -1267,6 +1266,15 @@ function draw(t){
     if(b){
       ctx.strokeStyle="#111827";ctx.lineWidth=4;ctx.setLineDash([12,9]);
       ctx.strokeRect(b.x,b.y,b.x2-b.x,b.y2-b.y);ctx.setLineDash([]);
+      const btn=(x,y,label,bg)=>{
+        ctx.beginPath();ctx.arc(x,y,34,0,7);ctx.fillStyle=bg;ctx.fill();
+        ctx.lineWidth=4;ctx.strokeStyle="#ffffff";ctx.stroke();
+        ctx.fillStyle="#ffffff";ctx.font="900 40px Arial";ctx.textAlign="center";
+        ctx.fillText(label,x,y+14);ctx.textAlign="center";
+      };
+      btn(b.x2,b.y,"✕","#dc2626");
+      btn(b.x2,b.y2,"+","#16a34a");
+      btn(b.x,b.y2,"−","#2563eb");
     }
   }
   if(animT!==null&&cardEffect!=="none"){
@@ -1540,6 +1548,26 @@ function canvasPos(e){
 let dragElement=null,dragSpot=null,tapStart=null;
 canvas.addEventListener("pointerdown",e=>{
   const p=canvasPos(e);
+  if(selectedElement){
+    const b=textBoxes.find(t=>t.key===selectedElement);
+    if(b){
+      const near=(x,y)=>Math.hypot(p.x-x,p.y-y)<46;
+      if(near(b.x2,b.y)){
+        if(selectedElement.startsWith("custom"))customTexts.splice(+selectedElement.slice(6),1);
+        else hiddenEls[selectedElement]=true;
+        selectedElement=null;draw();toast("Σβήστηκε. Πάτα τυχαία κάρτα για να ξαναβγεί.");return;
+      }
+      if(near(b.x2,b.y2)||near(b.x,b.y2)){
+        const d=near(b.x2,b.y2)?1:-1;
+        if(selectedElement.startsWith("custom")){
+          const t=customTexts[+selectedElement.slice(6)];
+          t.size=Math.min(140,Math.max(24,t.size+d*6));
+        }else if(layout[selectedElement])
+          layout[selectedElement].scale=Math.min(1.8,Math.max(.45,layout[selectedElement].scale+d*.08));
+        draw();return;
+      }
+    }
+  }
   for(let i=stickers.length-1;i>=0;i--){
     const s=stickers[i];
     if(Math.hypot(p.x-s.x,p.y-s.y)<s.size*1.25){
@@ -2596,16 +2624,6 @@ $("installBtn").addEventListener("click",async()=>{
 
 /* Αφαίρεση πλαισίων/στοιχείων + κινούμενα εφέ */
 (function(){
-  const items=[["date","Ημερομηνία"],["title","Τίτλος"],["name","Όνομα"],["frame","Πλαίσιο"]];
-  const box=$("hideChips");
-  items.forEach(([k,label])=>{
-    const b=document.createElement("button");b.type="button";b.className="chip";
-    b.textContent="✕ "+label;
-    b.onclick=()=>{hiddenEls[k]=!hiddenEls[k];
-      b.classList.toggle("on",!!hiddenEls[k]);
-      b.textContent=(hiddenEls[k]?"↩ Επαναφορά ":"✕ ")+label;draw();};
-    box.appendChild(b);
-  });
   const effects=[["snow","❄ Χιόνι"],["stars","★ Αστέρια"],["hearts","♥ Καρδιές"],["confetti","🎊 Κομφετί"],["none","Χωρίς εφέ"]];
   const eb=$("effectChips");
   effects.forEach(([k,label])=>{
