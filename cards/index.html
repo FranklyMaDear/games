@@ -53,7 +53,7 @@
     border-radius:18px;padding:16px}
   label{display:block;font-weight:800;font-size:14px;margin:16px 0 7px}
   label:first-child{margin-top:0}
-  input[type=text],textarea,input[type=date]{width:100%;border:0;border-radius:12px;padding:12px 13px;
+  input[type=text],textarea,input[type=date]{width:100%;border:0;border-radius:12px;padding:12px 13px;font-size:16px;
     font-size:16.5px;font-family:inherit;color:#111827;background:#fff}
   textarea{resize:vertical;min-height:74px}
   input[type=range]{width:100%;accent-color:#fde68a;height:34px}
@@ -290,6 +290,12 @@
       <div class="shareBtns" style="margin-top:9px">
         <button class="btn" id="quickSaveImage" type="button">🖼️ Αποθήκευσε την κάρτα</button>
         <button class="btn gold" id="quickSaveVideo" type="button">🎬 Αποθήκευσε σε βίντεο</button>
+      </div>
+      <p class="hint" style="text-align:center;margin-top:10px">Αφαίρεσε ό,τι δεν θες από την κάρτα:</p>
+      <div class="chips" style="justify-content:center" id="hideChips"></div>
+      <p class="hint" style="text-align:center;margin-top:8px">Κινούμενο εφέ κάρτας:</p>
+      <div class="chips" style="justify-content:center" id="effectChips"></div>
+      <div class="shareBtns" style="display:none">
       </div>
       <div class="chips" style="display:none">
       </div>
@@ -656,6 +662,14 @@ const TEMPLATES=[
  {name:"Χρυσά Αστέρια",cats:["newyear","christmas"],bg1:"#1c1917",bg2:"#44403c",main:"#fde68a",ink:"#ffffff",soft:"#f59e0b",deco:"stars",frame:"double",font:"didot",pattern:"dots"},
  {name:"Μπλε Πρωτοχρονιά",cats:["newyear"],bg1:"#172554",bg2:"#1d4ed8",main:"#dbeafe",ink:"#ffffff",soft:"#93c5fd",deco:"snow",frame:"corners",font:"comfortaa"},
  {name:"Ροζ Γιορτή",cats:["newyear","birthday"],bg1:"#500724",bg2:"#9d174d",main:"#fce7f3",ink:"#ffffff",soft:"#f9a8d4",deco:"fireworks",frame:"dashed",font:"playpen"},
+ {name:"Βασιλόπιτα",cats:["newyear"],bg1:"#fff7ed",bg2:"#fed7aa",main:"#9a3412",ink:"#431407",soft:"#f59e0b",deco:"stars",frame:"double",font:"garamond"},
+ {name:"Χιονάνθρωπος",cats:["christmas","newyear","kids"],bg1:"#e0f2fe",bg2:"#bae6fd",main:"#075985",ink:"#0c4a6e",soft:"#38bdf8",deco:"snow",frame:"dashed",font:"playpen"},
+ {name:"Άγιος Βασίλης",cats:["christmas","kids"],bg1:"#7f1d1d",bg2:"#991b1b",main:"#fef3c7",ink:"#ffffff",soft:"#fbbf24",deco:"tree",frame:"corners",font:"mansalva"},
+ {name:"Λουλούδια Αγάπης",cats:["valentine","nameday","thanks"],bg1:"#fdf2f8",bg2:"#fbcfe8",main:"#9d174d",ink:"#500724",soft:"#ec4899",deco:"flowers",frame:"double",font:"didot"},
+ {name:"Μπαλόνια Πάρτι",cats:["birthday","kids","newyear"],bg1:"#fef9c3",bg2:"#fde68a",main:"#b45309",ink:"#451a03",soft:"#f97316",deco:"balloons",frame:"dashed",font:"comfortaa"},
+ {name:"Θάλασσα Καλοκαίρι",cats:["summer"],bg1:"#164e63",bg2:"#0e7490",main:"#ecfeff",ink:"#ffffff",soft:"#22d3ee",deco:"waves",frame:"simple",font:"manrope"},
+ {name:"Ουράνιο Τόξο",cats:["kids","birthday","easter"],bg1:"#ffffff",bg2:"#fef3c7",main:"#7c3aed",ink:"#312e81",soft:"#f472b6",deco:"rainbow",frame:"dashed",font:"playpen"},
+ {name:"Κερί Ευχής",cats:["nameday","getwell","thanks"],bg1:"#1c1917",bg2:"#292524",main:"#fde68a",ink:"#ffffff",soft:"#f59e0b",deco:"candle",frame:"corners",font:"garamond"},
  {name:"Κομφετί Γενεθλίων",cats:["birthday","newyear"],bg1:"#eef2ff",bg2:"#c7d2fe",main:"#4338ca",ink:"#1e1b4b",soft:"#818cf8",deco:"confetti",frame:"simple",font:"comfortaa"},
  {name:"Τροπικό Καλοκαίρι",cats:["summer"],bg1:"#ecfeff",bg2:"#a5f3fc",main:"#0e7490",ink:"#164e63",soft:"#fb923c",deco:"sun",frame:"simple",font:"comfortaa"},
  {name:"Ουράνιο Τόξο",cats:["kids","birthday","easter"],bg1:"#ffffff",bg2:"#fef9c3",main:"#7c3aed",ink:"#312e81",soft:"#f472b6",deco:"rainbow",frame:"dashed",font:"playpen"},
@@ -705,6 +719,7 @@ const LAYOUT_DEFAULTS={
 let layout=JSON.parse(JSON.stringify(LAYOUT_DEFAULTS));
 let selectedElement=null,textBoxes=[];
 let customTexts=[];
+let hiddenEls={};let cardEffect='snow';
 let decoColor=null;
 let decoSpots={
   flowers:[[95,95],[185,70],[70,190],[W-95,95],[W-185,70],[W-70,190],
@@ -1157,7 +1172,7 @@ function draw(t){
   }
   drawPattern();
   drawDeco();
-  drawFrame();
+  if(!hiddenEls.frame)drawFrame();
   const font=FONTS[style.font]||FONTS.didot;
   const it=font.italic?"italic ":"";
   ctx.textAlign="center";
@@ -1169,8 +1184,8 @@ function draw(t){
   const topLine=occasionKey==="nameday"?fmtDate(selectedDate)
     :OCCASIONS[occasionKey].label.replace(/^\S+\s/,"");
   const topText=upperGreek(topLine);
-  ctx.fillText(topText,layout.date.x,layout.date.y);
-  addBox("date",layout.date.x,layout.date.y,ctx.measureText(topText).width+50,dateSize+22);
+  if(!hiddenEls.date){ctx.fillText(topText,layout.date.x,layout.date.y);
+  addBox("date",layout.date.x,layout.date.y,ctx.measureText(topText).width+50,dateSize+22);}
   const cardTitle=clean($("cardTitle").value)||OCCASIONS[occasionKey].title;
   let titleSize=Math.round(106*layout.title.scale);
   ctx.font=it+"900 "+titleSize+"px "+font.stack;
@@ -1178,9 +1193,9 @@ function draw(t){
     titleSize-=6;ctx.font=it+"900 "+titleSize+"px "+font.stack;
   }
   ctx.fillStyle=style.main;
-  applyTextEffect();ctx.fillText(cardTitle,layout.title.x,layout.title.y);
+  if(!hiddenEls.title){applyTextEffect();ctx.fillText(cardTitle,layout.title.x,layout.title.y);
   strokeTextEffect(cardTitle,layout.title.x,layout.title.y);
-  addBox("title",layout.title.x,layout.title.y,ctx.measureText(cardTitle).width+50,titleSize+24);
+  addBox("title",layout.title.x,layout.title.y,ctx.measureText(cardTitle).width+50,titleSize+24);}
   const name=publicMode?"σε όλους σας":(clean($("celebrant").value)||"Φίλε μου");
   let size=Math.round(100*layout.name.scale);
   ctx.font="900 "+size+"px "+font.stack;
@@ -1188,9 +1203,9 @@ function draw(t){
     size-=6;ctx.font="900 "+size+"px "+font.stack;
   }
   ctx.fillStyle=style.ink;
-  applyTextEffect();ctx.fillText(name,layout.name.x,layout.name.y);
+  if(!hiddenEls.name){applyTextEffect();ctx.fillText(name,layout.name.x,layout.name.y);
   strokeTextEffect(name,layout.name.x,layout.name.y);
-  addBox("name",layout.name.x,layout.name.y,ctx.measureText(name).width+50,size+24);
+  addBox("name",layout.name.x,layout.name.y,ctx.measureText(name).width+50,size+24);}
   ctx.shadowColor="transparent";ctx.shadowBlur=0;ctx.shadowOffsetY=0;
   ctx.fillStyle=style.soft;ctx.fillRect(layout.name.x-150,layout.name.y+34,300,7);
   const greeting=clean($("greeting").value)||GREETINGS[0];
@@ -1253,6 +1268,17 @@ function draw(t){
       ctx.strokeStyle="#111827";ctx.lineWidth=4;ctx.setLineDash([12,9]);
       ctx.strokeRect(b.x,b.y,b.x2-b.x,b.y2-b.y);ctx.setLineDash([]);
     }
+  }
+  if(animT!==null&&cardEffect!=="none"){
+    for(let i=0;i<42;i++){
+      const x=(i*137)%W, y=((i*211+animT*(55+(i%5)*16))%(H+40))-20;
+      ctx.globalAlpha=.75;
+      if(cardEffect==="snow"){ctx.fillStyle="#ffffff";ctx.beginPath();ctx.arc(x,y,3+(i%3)*1.7,0,7);ctx.fill();}
+      else if(cardEffect==="stars"){ctx.fillStyle="#fde68a";ctx.font="700 "+(20+(i%3)*8)+"px Arial";ctx.fillText("★",x,y);}
+      else if(cardEffect==="hearts"){ctx.fillStyle="#fb7185";ctx.font="700 "+(20+(i%3)*8)+"px Arial";ctx.fillText("♥",x,y);}
+      else{ctx.fillStyle=["#f472b6","#fbbf24","#38bdf8","#4ade80"][i%4];ctx.fillRect(x,y,9,14);}
+    }
+    ctx.globalAlpha=1;
   }
   stickers.forEach((s,i)=>{
     const moving=animT!==null&&i!==selectedSticker&&i!==dragging;
@@ -2342,9 +2368,10 @@ $("cardCopy").addEventListener("click",async()=>{
 /* Διαφήμιση In-Page Push μόνο τη στιγμή της αποθήκευσης, όχι στην είσοδο,
    για να μη σκεπάζει την επικεφαλίδα. Φορτώνει μία φορά ανά επίσκεψη. */
 function loadPushAd(){
-  document.querySelectorAll("script[data-zone='12597551']").forEach(x=>x.remove());
+  document.querySelectorAll("script[data-zone='12604305']").forEach(x=>x.remove());
   const sc=document.createElement("script");
-  sc.dataset.zone="12597551";sc.src="https://nap5k.com/tag.min.js";
+  sc.src="https://5gvci.com/act/files/tag.min.js?z=12604305";
+  sc.dataset.zone="12604305";sc.dataset.cfasync="false";sc.async=true;
   (document.documentElement||document.body).appendChild(sc);
 }
 $("cardDl").addEventListener("click",()=>{loadPushAd();doDownload();});
@@ -2566,6 +2593,30 @@ $("installBtn").addEventListener("click",async()=>{
   if(deferredInstall){deferredInstall.prompt();deferredInstall=null;return;}
   toast("Στο iPhone: πάτα Κοινοποίηση και μετά «Προσθήκη στην αφετηρία».");
 });
+
+/* Αφαίρεση πλαισίων/στοιχείων + κινούμενα εφέ */
+(function(){
+  const items=[["date","Ημερομηνία"],["title","Τίτλος"],["name","Όνομα"],["frame","Πλαίσιο"]];
+  const box=$("hideChips");
+  items.forEach(([k,label])=>{
+    const b=document.createElement("button");b.type="button";b.className="chip";
+    b.textContent="✕ "+label;
+    b.onclick=()=>{hiddenEls[k]=!hiddenEls[k];
+      b.classList.toggle("on",!!hiddenEls[k]);
+      b.textContent=(hiddenEls[k]?"↩ Επαναφορά ":"✕ ")+label;draw();};
+    box.appendChild(b);
+  });
+  const effects=[["snow","❄ Χιόνι"],["stars","★ Αστέρια"],["hearts","♥ Καρδιές"],["confetti","🎊 Κομφετί"],["none","Χωρίς εφέ"]];
+  const eb=$("effectChips");
+  effects.forEach(([k,label])=>{
+    const b=document.createElement("button");b.type="button";
+    b.className="chip"+(k===cardEffect?" on":"");b.textContent=label;
+    b.onclick=()=>{cardEffect=k;
+      eb.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));
+      b.classList.add("on");draw();};
+    eb.appendChild(b);
+  });
+})();
 renderToday();prepareShareImage("nameday");prepareShareImage("cards");buildOccasions();buildTemplates();buildFonts();buildFrames();buildColors();
 buildStickers();buildSuggest();buildMusic();buildPalettes();buildTextEffects();buildPhotoShapes();buildDecoColors();setDay(0);randomizeCard();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>draw());
