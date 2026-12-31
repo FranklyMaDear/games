@@ -283,7 +283,7 @@
     <div class="preview">
       <div class="canvasWrap" id="canvasWrap">
         <canvas id="card" width="1080" height="1350" aria-label="Προεπισκόπηση ευχετήριας κάρτας"></canvas>
-        <textarea id="onCardText" style="display:none;position:absolute;z-index:5;background:rgba(255,255,255,.92);color:#123;border:3px solid #f5c451;border-radius:12px;padding:8px;font-size:18px;text-align:center;resize:none;box-sizing:border-box" rows="3"></textarea>
+        <textarea id="onCardText" style="display:none;position:absolute;z-index:5;background:#ffffff;color:#123;border:3px solid #f5c451;border-radius:12px;padding:8px;font-size:18px;text-align:center;resize:none;box-sizing:border-box" rows="3"></textarea>
       </div>
       <div id="inlineEditor" style="display:none;background:rgba(4,20,14,.85);border:1px solid rgba(245,196,81,.6);border-radius:16px;padding:10px;margin-top:10px">
         <textarea id="inlineText" rows="2" style="width:100%" placeholder="Γράψε εδώ…"></textarea>
@@ -768,7 +768,7 @@ const LAYOUT_DEFAULTS={
   sender:{x:W/2,y:1148,scale:1},motif:{x:W/2,y:925,scale:1}
 };
 let layout=JSON.parse(JSON.stringify(LAYOUT_DEFAULTS));
-let selectedElement=null,textBoxes=[];
+let selectedElement=null,textBoxes=[],editingKey=null;
 let customTexts=[];
 const bgImages={};
 for(let i=1;i<=18;i++){const k="karta-"+String(i).padStart(2,"0")+".jpg";
@@ -806,14 +806,19 @@ function upperGreek(s){
   return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase();
 }
 function wrap(text,maxWidth,font){
-  ctx.font=font;const words=text.split(/\s+/).filter(Boolean),lines=[];let line="";
-  for(const w of words){
-    const test=line?line+" "+w:w;
-    if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=w;}
-    else line=test;
+  ctx.font=font;const lines=[];
+  for(const para of String(text||"").split("\n")){
+    const words=para.split(/\s+/).filter(Boolean);
+    if(!words.length){lines.push("");continue;}
+    let line="";
+    for(const w of words){
+      const test=line?line+" "+w:w;
+      if(ctx.measureText(test).width>maxWidth&&line){lines.push(line);line=w;}
+      else line=test;
+    }
+    if(line)lines.push(line);
   }
-  if(line)lines.push(line);
-  return lines;
+  return lines.length?lines:[""];
 }
 /* Σχήματα αντικειμένων */
 function drawFlower(x,y,r,color){
@@ -1284,8 +1289,8 @@ function draw(t){
     titleSize-=6;ctx.font=it+"900 "+titleSize+"px "+font.stack;
   }
   ctx.fillStyle=style.main;
-  if(!hiddenEls.title){applyTextEffect();ctx.fillText(cardTitle,layout.title.x,layout.title.y);
-  strokeTextEffect(cardTitle,layout.title.x,layout.title.y);
+  if(!hiddenEls.title){if(editingKey!=="title"){applyTextEffect();ctx.fillText(cardTitle,layout.title.x,layout.title.y);
+  strokeTextEffect(cardTitle,layout.title.x,layout.title.y);}
   addBox("title",layout.title.x,layout.title.y,ctx.measureText(cardTitle).width+50,titleSize+24);}
   const name=publicMode?"σε όλους σας":(clean($("celebrant").value)||"Φίλε μου");
   let size=Math.round(100*layout.name.scale);
@@ -1294,16 +1299,16 @@ function draw(t){
     size-=6;ctx.font="900 "+size+"px "+font.stack;
   }
   ctx.fillStyle=style.ink;
-  if(!hiddenEls.name){applyTextEffect();ctx.fillText(name,layout.name.x,layout.name.y);
-  strokeTextEffect(name,layout.name.x,layout.name.y);
+  if(!hiddenEls.name){if(editingKey!=="name"){applyTextEffect();ctx.fillText(name,layout.name.x,layout.name.y);
+  strokeTextEffect(name,layout.name.x,layout.name.y);}
   addBox("name",layout.name.x,layout.name.y,ctx.measureText(name).width+50,size+24);}
   ctx.shadowColor="transparent";ctx.shadowBlur=0;ctx.shadowOffsetY=0;
   ctx.fillStyle=style.soft;ctx.fillRect(layout.name.x-150,layout.name.y+34,300,7);
   const greeting=clean($("greeting").value)||GREETINGS[0];
   const gSize=Math.round(44*layout.greeting.scale);
   ctx.fillStyle=style.ink;ctx.font=it+"700 "+gSize+"px "+font.stack;
-  const gLines=wrap(greeting,W-260,it+"700 "+gSize+"px "+font.stack).slice(0,4);
-  gLines.forEach((l,i)=>ctx.fillText(l,layout.greeting.x,layout.greeting.y+i*(gSize+16)));
+  const gLines=wrap(greeting,W-260,it+"700 "+gSize+"px "+font.stack).slice(0,6);
+  if(editingKey!=="greeting")gLines.forEach((l,i)=>ctx.fillText(l,layout.greeting.x,layout.greeting.y+i*(gSize+16)));
   addBox("greeting",layout.greeting.x,layout.greeting.y+gLines.length*(gSize+16)-16,
     Math.max(...gLines.map(l=>ctx.measureText(l).width),120)+60,gLines.length*(gSize+16)+16);
   if(photoImg&&photoShape!=="background"){
@@ -1351,20 +1356,30 @@ function draw(t){
     const sSize=Math.round(42*layout.sender.scale);
     ctx.font=it+"700 "+sSize+"px "+font.stack;ctx.fillStyle=style.main;
     const sText=publicMode?sender:("Με αγάπη, "+sender);
-    ctx.fillText(sText,layout.sender.x,layout.sender.y);
+    if(editingKey!=="sender")ctx.fillText(sText,layout.sender.x,layout.sender.y);
     addBox("sender",layout.sender.x,layout.sender.y,ctx.measureText(sText).width+50,sSize+22);
   }
   if(!photoImg&&style.deco!=="none")
     addBox("motif",layout.motif.x,layout.motif.y+150*layout.motif.scale,420*layout.motif.scale,320*layout.motif.scale);
   customTexts.forEach((t,i)=>{
-    ctx.font="800 "+t.size+"px "+font.stack;ctx.fillStyle=style.ink;
-    ctx.textAlign=t.align;
-    const lines=wrap(t.text,W-220,ctx.font).slice(0,4);
-    lines.forEach((l,j)=>ctx.fillText(l,t.x,t.y+j*(t.size+12)));
-    ctx.textAlign="center";
+    let eff=t.size;
+    let lines=wrap(t.text,W-180,"800 "+eff+"px "+font.stack).slice(0,8);
+    ctx.font="800 "+eff+"px "+font.stack;
+    while(eff>24&&Math.max(...lines.map(l=>ctx.measureText(l).width),0)>W-180){
+      eff-=4;ctx.font="800 "+eff+"px "+font.stack;
+      lines=wrap(t.text,W-180,ctx.font).slice(0,8);
+    }
+    ctx.fillStyle=style.ink;ctx.textAlign=t.align;
     const wdt=Math.max(...lines.map(l=>ctx.measureText(l).width),80);
-    const bx=t.align==="left"?t.x+wdt/2:t.align==="right"?t.x-wdt/2:t.x;
-    addBox("custom"+i,bx,t.y+lines.length*(t.size+12)-t.size,wdt+50,lines.length*(t.size+12)+16);
+    let drawX=t.x;
+    if(t.align==="center")drawX=Math.min(Math.max(t.x,wdt/2+36),W-wdt/2-36);
+    else if(t.align==="left")drawX=Math.min(Math.max(t.x,36),W-wdt-36);
+    else drawX=Math.min(Math.max(t.x,wdt+36),W-36);
+    if(editingKey!=="custom"+i)
+      lines.forEach((l,j)=>ctx.fillText(l,drawX,t.y+j*(eff+12)));
+    ctx.textAlign="center";
+    const bx=t.align==="left"?drawX+wdt/2:t.align==="right"?drawX-wdt/2:drawX;
+    addBox("custom"+i,bx,t.y+lines.length*(eff+12)-eff,wdt+50,lines.length*(eff+12)+16);
   });
   if(selectedElement&&!exporting){
     const b=textBoxes.find(t=>t.key===selectedElement);
@@ -2696,7 +2711,7 @@ let editTarget=null;
 const FIELD_FOR={title:"cardTitle",name:"celebrant",greeting:"greeting",sender:"sender"};
 function openInlineEditor(key){
   if(key==="motif"||key==="date")return;
-  editTarget=key;
+  editTarget=key;editingKey=key;draw();
   const ta=$("inlineText");
   if(key.startsWith("custom"))ta.value=customTexts[+key.slice(6)].text;
   else if(FIELD_FOR[key])ta.value=$(FIELD_FOR[key]).value;
@@ -2743,14 +2758,14 @@ $("inlineFont").onclick=()=>{buildFonts();$("fontPicker").classList.add("show");
 $("inlineDelete").onclick=()=>{
   if(editTarget&&editTarget.startsWith("custom")){
     customTexts.splice(+editTarget.slice(6),1);
-    selectedElement=null;$("inlineEditor").style.display="none";$("onCardText").style.display="none";editTarget=null;draw();
+    selectedElement=null;$("inlineEditor").style.display="none";$("onCardText").style.display="none";editTarget=null;editingKey=null;draw();
   }
 };
 $("onCardText").addEventListener("input",e=>{
   $("inlineText").value=e.target.value;
   $("inlineText").dispatchEvent(new Event("input"));
 });
-$("inlineDone").onclick=()=>{$("inlineEditor").style.display="none";$("onCardText").style.display="none";editTarget=null;draw();};
+$("inlineDone").onclick=()=>{$("inlineEditor").style.display="none";$("onCardText").style.display="none";editTarget=null;editingKey=null;draw();};
 $("addText").addEventListener("click",()=>{
   customTexts.push({text:"Γράψε το κείμενό σου",x:W/2,y:760+customTexts.length*70,size:52,align:"center"});
   selectedElement="custom"+(customTexts.length-1);selectedSticker=-1;
