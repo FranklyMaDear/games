@@ -234,6 +234,20 @@
     background:#111827;color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;
     padding:11px 18px;font-weight:800;font-size:14.5px;transition:transform .3s;max-width:92vw;text-align:center}
   .toast.show{transform:translateX(-50%)}
+  #videoWait{position:fixed;inset:0;z-index:110;display:none;align-items:center;justify-content:center;
+    background:rgba(3,20,14,.72);padding:20px}
+  #videoWait.show{display:flex}
+  .videoWaitBox{background:#fff;color:#123;border-radius:22px;padding:26px 22px;max-width:380px;width:100%;
+    text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5)}
+  .videoWaitBox .spin{width:52px;height:52px;margin:0 auto 14px;border-radius:50%;
+    border:6px solid #fde68a;border-top-color:#d97706;animation:vwSpin .8s linear infinite}
+  @keyframes vwSpin{to{transform:rotate(360deg)}}
+  .videoWaitBox h2{margin:0 0 8px;font-size:21px}
+  .videoWaitBox p{margin:0 0 16px;font-size:15.5px;line-height:1.45;color:#374151}
+  .vwBar{height:14px;border-radius:999px;background:#e5e7eb;overflow:hidden}
+  .vwFill{height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#16a34a);
+    transition:width .25s linear}
+  #videoWaitPct{margin-top:9px;font-weight:1000;font-size:16px;color:#92400e}
   .preview .chips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .preview .chip{width:100%;text-align:center;padding:11px 6px;font-size:14px}
   .themeGrid .tpl{min-height:64px!important;padding:12px 4px 6px!important;font-size:12.5px!important}
@@ -548,6 +562,15 @@
     <p class="sub">Διάλεξε πρώτα κατηγορία και μετά σχέδιο. Η κάρτα, οι ευχές και η μουσική αλλάζουν μαζί.</p>
     <div class="themeCats" id="themeCats"></div>
     <div class="themeGrid" id="themeGrid"></div>
+  </div>
+</div>
+<div id="videoWait" role="alertdialog" aria-label="Το βίντεο ετοιμάζεται">
+  <div class="videoWaitBox">
+    <div class="spin"></div>
+    <h2>🎬 Το βίντεό σου ετοιμάζεται…</h2>
+    <p>Περίμενε λίγα δευτερόλεπτα και μην κλείσεις τη σελίδα.<br>Μόλις είναι έτοιμο, θα ανοίξει μόνο του.</p>
+    <div class="vwBar"><div class="vwFill" id="videoWaitFill"></div></div>
+    <div id="videoWaitPct">0%</div>
   </div>
 </div>
 <div class="toast" id="toast"></div>
@@ -1440,6 +1463,16 @@ function toast(msg){
   const t=$("toast");t.textContent=msg;t.classList.add("show");
   setTimeout(()=>t.classList.remove("show"),2800);
 }
+function showVideoWait(){
+  $("videoWaitFill").style.width="0%";$("videoWaitPct").textContent="0%";
+  $("videoWait").classList.add("show");
+}
+function updateVideoWait(frac){
+  const pct=Math.min(100,Math.max(0,Math.round(frac*100)));
+  $("videoWaitFill").style.width=pct+"%";
+  $("videoWaitPct").textContent=pct+"%";
+}
+function hideVideoWait(){$("videoWait").classList.remove("show");}
 function renderToday(){
   const today=new Date(),tomorrow=new Date(Date.now()+86400000);
   const a=namesFor(today),b=namesFor(tomorrow);
@@ -2364,7 +2397,7 @@ async function doVideoShare(){
     return doShare();
   }
   selectedSticker=-1;exporting=true;draw(0);
-  toast("Η βίντεο-κάρτα ετοιμάζεται με μουσική…");
+  showVideoWait();
   try{
     const ac=ensureAudio();
     if(ac.state==="suspended")await ac.resume();
@@ -2389,6 +2422,7 @@ async function doVideoShare(){
     await new Promise(res=>{
       (function frame(now){
         const t=(now-startT)/1000;
+        updateVideoWait(t/dur);
         draw(t); /* η βίντεο-κάρτα καταγράφει την κίνηση */
         parts.forEach(pt=>{
           const y=((pt.y+pt.v*t)%(H+80))-40;
@@ -2410,6 +2444,7 @@ async function doVideoShare(){
     lastVideoUrl=URL.createObjectURL(blob);
     /* Δείχνουμε το βίντεο έτοιμο στην οθόνη: από εδώ κοινοποιείται ή
        αποθηκεύεται με παρατεταμένο πάτημα, και στο iPhone. */
+    updateVideoWait(1);hideVideoWait();
     const v=$("videoPreview");
     v.src=lastVideoUrl;
     $("videoOverlay").classList.add("show");
@@ -2417,7 +2452,7 @@ async function doVideoShare(){
     confettiBurst();
     return true;
   }catch(_){
-    exporting=false;draw();
+    exporting=false;hideVideoWait();draw();
     toast("Το βίντεο δεν ετοιμάστηκε σε αυτό το κινητό. Στείλ' την ως εικόνα.");
     return doShare();
   }
