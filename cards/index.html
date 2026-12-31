@@ -311,6 +311,7 @@
         <div class="chips" id="photoShapes2" style="justify-content:center"></div>
         <label style="font-size:14px">Διαφάνεια φωτογραφίας: <b id="photoOpacityLabel">100%</b></label>
         <input type="range" id="photoOpacity" min="10" max="100" step="5" value="100" style="width:100%">
+        <div class="chips" id="photoFitChips" style="justify-content:center;margin:6px 0"></div>
         <div class="chips" id="photoBlendChips" style="justify-content:center;margin:6px 0"></div>
         <label style="font-size:14px">Μέγεθος φωτογραφίας</label>
         <input type="range" id="photoSize2" min="60" max="320" step="5" value="130" style="width:100%">
@@ -741,7 +742,7 @@ let style={...TEMPLATES[0]};
 let templateIndex=0;
 let selectedDate=new Date();
 let stickers=[],selectedSticker=-1;
-let photoImg=null,photoX=W/2,photoY=925,photoR=130,photoShape="circle",textEffect="none",photoFrame=true,photoOpacity=1,photoBlend="normal";
+let photoImg=null,photoX=W/2,photoY=925,photoR=130,photoShape="circle",textEffect="none",photoFrame=true,photoOpacity=1,photoBlend="normal",photoFit="whole";
 /* Θέσεις στοιχείων κάρτας: όλα σύρονται με το δάχτυλο */
 const LAYOUT_DEFAULTS={
   date:{x:W/2,y:148,scale:1},title:{x:W/2,y:278,scale:1},
@@ -1317,7 +1318,11 @@ function draw(t){
     ctx.globalAlpha=photoOpacity;
     if(photoBlend==="multiply")ctx.globalCompositeOperation="multiply";
     else if(photoBlend==="screen")ctx.globalCompositeOperation="screen";
-    const sc=Math.max(photoR*3.2/photoImg.width,photoR*3.2/photoImg.height);
+    let _bw=photoR*2,_bh=photoR*2;
+    if(photoShape==="rectH"){_bw=photoR*3;_bh=photoR*1.7;}
+    else if(photoShape==="rectV"){_bw=photoR*1.7;_bh=photoR*2.7;}
+    const sc=photoFit==="whole"?Math.min(_bw/photoImg.width,_bh/photoImg.height)
+      :Math.max(_bw*1.15/photoImg.width,_bh*1.15/photoImg.height);
     ctx.drawImage(photoImg,photoX-photoImg.width*sc/2,photoY-photoImg.height*sc/2,
       photoImg.width*sc,photoImg.height*sc);
     ctx.restore();
@@ -1688,7 +1693,22 @@ canvas.addEventListener("pointerdown",e=>{
   }
   selectedSticker=-1;selectedElement=null;draw();
 });
+const _pointers=new Map();let _pinchDist=0;
+canvas.addEventListener("pointerdown",e=>{_pointers.set(e.pointerId,canvasPos(e));});
+canvas.addEventListener("pointerup",e=>{_pointers.delete(e.pointerId);_pinchDist=0;});
+canvas.addEventListener("pointercancel",e=>{_pointers.delete(e.pointerId);_pinchDist=0;});
 canvas.addEventListener("pointermove",e=>{
+  if(_pointers.has(e.pointerId))_pointers.set(e.pointerId,canvasPos(e));
+  if(_pointers.size===2&&photoImg){
+    const pts=[..._pointers.values()];
+    const d=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    if(_pinchDist>0){
+      photoR=Math.min(420,Math.max(50,photoR*d/_pinchDist));
+      const sl=$("photoSize2");if(sl)sl.value=Math.min(320,photoR);
+      draw();
+    }
+    _pinchDist=d;return;
+  }
   const p=canvasPos(e);
   const clampX=v=>Math.min(W-30,Math.max(30,v));
   const clampY=v=>Math.min(H-30,Math.max(30,v));
@@ -1730,6 +1750,16 @@ $("photoZoom").addEventListener("input",e=>{photoR=+e.target.value;draw();});
 $("photoRemove").onclick=()=>{photoImg=null;$("photo").value="";$("photoPanel").style.display="none";draw();};
 $("photoRemove2").onclick=()=>{photoImg=null;$("photo").value="";$("photoPanel").style.display="none";draw();};
 $("photoSize2").addEventListener("input",e=>{photoR=+e.target.value;const z=$("photoZoom");if(z)z.value=photoR;draw();});
+(function(){
+  const modes=[["whole","🖼️ Ολόκληρη η φωτογραφία"],["fill","Γεμάτο πλαίσιο"]];
+  const box=$("photoFitChips");
+  modes.forEach(([k,label])=>{
+    const b=document.createElement("button");b.type="button";
+    b.className="chip"+(k===photoFit?" on":"");b.textContent=label;
+    b.onclick=()=>{photoFit=k;box.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");draw();};
+    box.appendChild(b);
+  });
+})();
 $("photoOpacity").addEventListener("input",e=>{photoOpacity=+e.target.value/100;$("photoOpacityLabel").textContent=e.target.value+"%";draw();});
 (function(){
   const modes=[["normal","Κανονική"],["multiply","Λογότυπο: φεύγει το άσπρο"],["screen","Λογότυπο: φεύγει το μαύρο"]];
