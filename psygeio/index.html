@@ -1602,9 +1602,53 @@ function unitLabel(unit){
   var u=UNIT_LABELS[unit];
   return u?(u[LANG]||u.el):unit;
 }
+/* Όνομα αρχικής οθόνης ανά γλώσσα: EL «Το Ψυγείο Μου»,
+   DE «Mein Kühlschrank», EN «My Fridge» (από το appTitle).
+   iOS: διαβάζει apple-mobile-web-app-title/document.title τη στιγμή
+   της προσθήκης, οπότε η ενημέρωση με JS αρκεί.
+   Android/Chrome: δυναμικό manifest μέσω Blob URL στη γλώσσα που
+   ισχύει· το στατικό manifest.webmanifest μένει ως fallback αν
+   κάτι αποτύχει. */
+var homeManifestUrl=null;
+function updateHomeScreenTitle(){
+  var name=t("appTitle");
+  ["apple-mobile-web-app-title","application-name"].forEach(function(n){
+    var m=document.querySelector('meta[name="'+n+'"]');
+    if(m) m.setAttribute("content",name);
+  });
+  try{
+    var base="https://franklymadear.github.io/games/psygeio/";
+    var manifest={
+      name:name,
+      short_name:name,
+      description:t("metaDesc"),
+      lang:LANG,
+      start_url:base,
+      scope:base,
+      display:"standalone",
+      theme_color:"#0b6b5d",
+      background_color:"#eaf6f2",
+      icons:[
+        {src:base+"icon-192.png",sizes:"192x192",type:"image/png",purpose:"any"},
+        {src:base+"icon-512.png",sizes:"512x512",type:"image/png",purpose:"any"},
+        {src:base+"icon-512.png",sizes:"512x512",type:"image/png",purpose:"maskable"}
+      ]
+    };
+    var url=URL.createObjectURL(new Blob([JSON.stringify(manifest)],{type:"application/manifest+json"}));
+    var link=document.querySelector('link[rel="manifest"]');
+    if(link){
+      link.setAttribute("href",url);
+      if(homeManifestUrl) URL.revokeObjectURL(homeManifestUrl);
+      homeManifestUrl=url;
+    }else{
+      URL.revokeObjectURL(url);
+    }
+  }catch(e){/* μένει το στατικό manifest.webmanifest */}
+}
 function applyStaticI18n(){
   document.documentElement.lang=LANG;
   document.title=t("appTitle")+" — "+t("appSubtitle");
+  updateHomeScreenTitle();
   var md=document.querySelector('meta[name="description"]');
   if(md) md.setAttribute("content",t("metaDesc"));
   document.querySelectorAll("[data-i18n]").forEach(function(el){
