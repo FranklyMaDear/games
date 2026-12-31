@@ -306,6 +306,20 @@
         <button class="chip" id="upPhotoBtn" type="button">📷 Βάλε τη φωτογραφία σου</button>
         <button class="chip" id="upMusicBtn" type="button">🎵 Βάλε το τραγούδι σου</button>
       </div>
+      <div id="photoPanel" style="display:none;background:rgba(0,0,0,.4);border:1px solid #d4af37;border-radius:14px;padding:12px;margin-top:10px">
+        <div style="font-weight:700;text-align:center;margin-bottom:8px">📷 Η φωτογραφία σου — διάλεξε σχήμα και μέγεθος</div>
+        <div class="chips" id="photoShapes2" style="justify-content:center"></div>
+        <label style="font-size:14px">Διαφάνεια φωτογραφίας: <b id="photoOpacityLabel">100%</b></label>
+        <input type="range" id="photoOpacity" min="10" max="100" step="5" value="100" style="width:100%">
+        <div class="chips" id="photoBlendChips" style="justify-content:center;margin:6px 0"></div>
+        <label style="font-size:14px">Μέγεθος φωτογραφίας</label>
+        <input type="range" id="photoSize2" min="60" max="320" step="5" value="130" style="width:100%">
+        <div class="chips" style="justify-content:center;margin-top:6px">
+          <button class="chip on" id="photoFrameBtn" type="button">🖼️ Πλαίσιο: Ναι</button>
+          <button class="chip" id="photoRemove2" type="button">✕ Βγάλε τη φωτογραφία</button>
+        </div>
+        <div style="text-align:center;font-size:13px;margin-top:6px">Σύρε τη φωτογραφία πάνω στην κάρτα όπου θέλεις.</div>
+      </div>
       <div id="musicTrim" style="display:none;background:rgba(0,0,0,.4);border:1px solid #d4af37;border-radius:14px;padding:12px;margin-top:10px">
         <div style="font-weight:700;text-align:center;margin-bottom:8px">🎵 Η μουσική σου — διάλεξε από πού ξεκινάει</div>
         <label style="font-size:14px">Ξεκινάει στο: <b id="musicStartLabel">0:00</b></label>
@@ -727,7 +741,7 @@ let style={...TEMPLATES[0]};
 let templateIndex=0;
 let selectedDate=new Date();
 let stickers=[],selectedSticker=-1;
-let photoImg=null,photoX=W/2,photoY=925,photoR=130,photoShape="circle",textEffect="none";
+let photoImg=null,photoX=W/2,photoY=925,photoR=130,photoShape="circle",textEffect="none",photoFrame=true,photoOpacity=1,photoBlend="normal";
 /* Θέσεις στοιχείων κάρτας: όλα σύρονται με το δάχτυλο */
 const LAYOUT_DEFAULTS={
   date:{x:W/2,y:148,scale:1},title:{x:W/2,y:278,scale:1},
@@ -1291,14 +1305,23 @@ function draw(t){
         ctx.bezierCurveTo(photoX-r*1.3,photoY+r*.05,photoX-r*.8,photoY-r*1.05,photoX,photoY-r*.32);
         ctx.bezierCurveTo(photoX+r*.8,photoY-r*1.05,photoX+r*1.3,photoY+r*.05,photoX,photoY+r*.9);
         ctx.closePath();
+      }else if(photoShape==="square"){
+        ctx.rect(photoX-photoR,photoY-photoR,photoR*2,photoR*2);
+      }else if(photoShape==="rectH"){
+        ctx.rect(photoX-photoR*1.5,photoY-photoR*.85,photoR*3,photoR*1.7);
+      }else if(photoShape==="rectV"){
+        ctx.rect(photoX-photoR*.85,photoY-photoR*1.35,photoR*1.7,photoR*2.7);
       }else ctx.arc(photoX,photoY,photoR,0,7);
     };
     ctx.save();shapePath();ctx.clip();
-    const sc=Math.max(photoR*2.3/photoImg.width,photoR*2.3/photoImg.height);
+    ctx.globalAlpha=photoOpacity;
+    if(photoBlend==="multiply")ctx.globalCompositeOperation="multiply";
+    else if(photoBlend==="screen")ctx.globalCompositeOperation="screen";
+    const sc=Math.max(photoR*3.2/photoImg.width,photoR*3.2/photoImg.height);
     ctx.drawImage(photoImg,photoX-photoImg.width*sc/2,photoY-photoImg.height*sc/2,
       photoImg.width*sc,photoImg.height*sc);
     ctx.restore();
-    ctx.strokeStyle=style.main;ctx.lineWidth=9;shapePath();ctx.stroke();
+    if(photoFrame){ctx.strokeStyle=style.main;ctx.lineWidth=10;shapePath();ctx.stroke();}
   }else if(!photoImg)drawMotif();
   const sender=clean($("sender").value);
   if(sender){
@@ -1523,8 +1546,11 @@ function buildTextEffects(){
     textEffect,k=>{textEffect=k;buildTextEffects();draw();});
 }
 function buildPhotoShapes(){
+  chipRow("photoShapes2",
+    [["circle","⭕ Στρογγυλή"],["square","⬛ Τετράγωνη"],["rectH","▬ Οριζόντια"],["rectV","▮ Κάθετη"],["rounded","▢ Στρογγυλεμένη"],["heart","♥ Καρδιά"],["background","Όλο φόντο"]],
+    photoShape,k=>{photoShape=k;buildPhotoShapes();draw();});
   chipRow("photoShapes",
-    [["circle","Κύκλος"],["rounded","Τετράγωνο"],["heart","Καρδιά"],["arch","Αψίδα"],["background","Όλο φόντο"]],
+    [["circle","⭕ Στρογγυλή"],["square","⬛ Τετράγωνη"],["rectH","▬ Ορθογώνια οριζόντια"],["rectV","▮ Ορθογώνια κάθετη"],["rounded","▢ Στρογγυλεμένη"],["heart","♥ Καρδιά"],["arch","Αψίδα"],["background","Όλο φόντο"]],
     photoShape,k=>{
       photoShape=k;buildPhotoShapes();draw();
       if(!photoImg)toast("Βάλε πρώτα φωτογραφία από την ενότητα 1.");
@@ -1697,11 +1723,25 @@ canvas.addEventListener("pointercancel",()=>{tapStart=null;dragging=-1;dragEleme
 $("photo").addEventListener("change",e=>{
   const f=e.target.files&&e.target.files[0];if(!f)return;
   const img=new Image();
-  img.onload=()=>{photoImg=img;photoX=W/2;photoY=925;draw();toast("Η φωτογραφία μπήκε! Σύρε την όπου θες.");};
+  img.onload=()=>{photoImg=img;photoX=W/2;photoY=925;draw();$("photoPanel").style.display="block";$("photoPanel").scrollIntoView({behavior:"smooth",block:"center"});toast("Η φωτογραφία μπήκε! Διάλεξε σχήμα και μέγεθος από κάτω.");};
   img.src=URL.createObjectURL(f);
 });
 $("photoZoom").addEventListener("input",e=>{photoR=+e.target.value;draw();});
-$("photoRemove").onclick=()=>{photoImg=null;$("photo").value="";draw();};
+$("photoRemove").onclick=()=>{photoImg=null;$("photo").value="";$("photoPanel").style.display="none";draw();};
+$("photoRemove2").onclick=()=>{photoImg=null;$("photo").value="";$("photoPanel").style.display="none";draw();};
+$("photoSize2").addEventListener("input",e=>{photoR=+e.target.value;const z=$("photoZoom");if(z)z.value=photoR;draw();});
+$("photoOpacity").addEventListener("input",e=>{photoOpacity=+e.target.value/100;$("photoOpacityLabel").textContent=e.target.value+"%";draw();});
+(function(){
+  const modes=[["normal","Κανονική"],["multiply","Λογότυπο: φεύγει το άσπρο"],["screen","Λογότυπο: φεύγει το μαύρο"]];
+  const box=$("photoBlendChips");
+  modes.forEach(([k,label])=>{
+    const b=document.createElement("button");b.type="button";
+    b.className="chip"+(k===photoBlend?" on":"");b.textContent=label;
+    b.onclick=()=>{photoBlend=k;box.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));b.classList.add("on");draw();};
+    box.appendChild(b);
+  });
+})();
+$("photoFrameBtn").onclick=()=>{photoFrame=!photoFrame;$("photoFrameBtn").textContent=photoFrame?"🖼️ Πλαίσιο: Ναι":"🖼️ Πλαίσιο: Όχι";$("photoFrameBtn").classList.toggle("on",photoFrame);draw();};
 const ORG_GREETINGS=[
  "Σας ευχόμαστε ολόψυχα Καλή Χρονιά, με υγεία, χαρά και ευτυχία για εσάς και τις οικογένειές σας!",
  "Ευχόμαστε το νέο έτος να φέρει υγεία, ειρήνη, πρόοδο και πολλές χαρές σε όλους!",
