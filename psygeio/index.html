@@ -172,6 +172,21 @@ input:focus,select:focus{border-color:var(--teal)}
 .shop-del{width:50px;height:50px;flex:none;border-radius:14px;border:2px solid #f0c4c6;
   background:#fff7f7;color:var(--red);font-size:1.1rem}
 .shop-tools{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:18px}
+.shop-item label{min-width:0}
+.shop-price{flex:none;min-height:50px;border-radius:14px;border:2px solid var(--teal);
+  background:var(--mint);color:var(--teal2);font-weight:900;padding:8px 12px;white-space:nowrap;
+  transition:transform .12s}
+.shop-price:active{transform:scale(.94)}
+.posokanei{margin-top:16px;background:var(--mint);border:2px solid var(--mint2);
+  border-radius:20px;padding:14px}
+.posokanei-btn{display:flex;align-items:center;justify-content:center;text-align:center;
+  width:100%;min-height:64px;border-radius:16px;padding:12px;
+  background:linear-gradient(135deg,var(--teal),var(--teal2));color:#fff;
+  font-size:1.12rem;font-weight:900;line-height:1.3;text-decoration:none;
+  box-shadow:var(--shadow);transition:transform .12s}
+.posokanei-btn:active{transform:scale(.97)}
+.posokanei p{margin:10px 2px 0;color:var(--muted);font-weight:600;text-align:center}
+@media (max-width:380px){.shop-price{padding:8px 9px}.shop-item{gap:9px;padding:10px}}
 
 .note{margin-top:26px;background:#fff;border:1px solid var(--line);border-radius:18px;
   padding:15px;color:var(--muted);font-size:.96rem}
@@ -543,6 +558,10 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,25
     <div class="shop-add">
       <input type="text" id="shopInput" placeholder="π.χ. Ψωμί" aria-label="Νέο προϊόν για ψώνια">
       <button type="button" class="btn primary" id="shopAdd">➕ Πρόσθεσε</button>
+    </div>
+    <div class="posokanei">
+      <a class="posokanei-btn" href="https://posokanei.gov.gr/" target="_blank" rel="noopener">💶 Σύγκρινε τιμές στο PosoKanei</a>
+      <p>Επίσημη κρατική πλατφόρμα σύγκρισης τιμών σουπερμάρκετ. Οι τιμές φαίνονται εκεί.</p>
     </div>
     <div id="shopList"></div>
     <div class="shop-tools">
@@ -1247,8 +1266,8 @@ function toast(msg,undoFn,extra){
   clearTimeout(toastTimer);
   toastTimer=setTimeout(hideToast,undoFn?10000:3200);
 }
-function shoppingPrompt(name){
-  return {label:"🛒 Να μπει στα ψώνια;",fn:function(){ addToShopping(name); renderShopping(); }};
+function shoppingPrompt(name,src){
+  return {label:"🛒 Να μπει στα ψώνια;",fn:function(){ addToShopping(name,src); renderShopping(); }};
 }
 function hideToast(){ $("toast").classList.remove("show"); }
 
@@ -1473,7 +1492,7 @@ function finishItem(p,kind,snap){
     : kind==="thrown" ? "Κρίμα, το «"+p.name+"» πετάχτηκε. Την επόμενη φορά θα το προλάβουμε!"
     : "Το «"+p.name+"» διαγράφηκε.";
   toast(msg,function(){ restoreState(snap); },
-    kind==="eaten"?shoppingPrompt(p.name):null);
+    kind==="eaten"?shoppingPrompt(p.name,p):null);
 }
 $("productList").addEventListener("click",function(e){
   var b=e.target.closest("button[data-act]"); if(!b) return;
@@ -1497,7 +1516,7 @@ $("productList").addEventListener("click",function(e){
       toast("Ωραία, το «"+p.name+"» είναι ακόμα καλό ✔ "+(d<0?"Πρόσεξε όμως: η ημερομηνία λήξης έχει περάσει.":d===0?"Φά’ το σήμερα, λήγει σήμερα.":"Φά’ το μέχρι αύριο που λήγει."));
     }
   }else if(act==="again"){
-    addToShopping(p.name); renderShopping();
+    addToShopping(p.name,p); renderShopping();
     toast("«"+p.name+"» μπήκε στη λίστα για ψώνια 🛒");
   }else if(act==="eat"){
     var n=Number(b.dataset.n)||1;
@@ -1509,7 +1528,7 @@ $("productList").addEventListener("click",function(e){
       save(); renderAll();
       toast("Έφαγες "+n+" από το «"+p.name+"» ✔ Τώρα "+remainingText(p)+".",
         function(){ restoreState(snapEat); },
-        isLow(p)?shoppingPrompt(p.name):null);
+        isLow(p)?shoppingPrompt(p.name,p):null);
     }
   }else if(act==="pct"){
     var pct=Number(b.dataset.pct);
@@ -1522,7 +1541,7 @@ $("productList").addEventListener("click",function(e){
       save(); renderAll();
       toast("Το «"+p.name+"»: μένει "+levelLabel(pct).toLowerCase()+" ("+pct+"%) ✔",
         function(){ restoreState(snapPct); },
-        pct<=25?shoppingPrompt(p.name):null);
+        pct<=25?shoppingPrompt(p.name,p):null);
     }
   }else if(act==="eaten-all"||act==="done"){
     finishItem(p,"eaten",snapshotState());
@@ -1936,10 +1955,72 @@ $("recipeList").addEventListener("click",function(e){
 });
 
 /* ---------- Ψώνια ---------- */
-function addToShopping(name){
-  var exists=shopping.some(function(s){ return norm(s.name)===norm(name)&&!s.done; });
-  if(!exists) shopping.push({id:uid(),name:name,done:false});
+var POSOKANEI_URL="https://posokanei.gov.gr/";
+function addToShopping(name,src){
+  var existing=shopping.find(function(s){ return norm(s.name)===norm(name)&&!s.done; });
+  if(existing){
+    if(src){
+      if(!existing.variant&&src.variant) existing.variant=src.variant;
+      if(!existing.brand&&src.brand) existing.brand=src.brand;
+      if(!existing.barcode&&src.barcode) existing.barcode=src.barcode;
+    }
+  }else{
+    shopping.push({id:uid(),name:name,done:false,
+      variant:src&&src.variant?src.variant:"",
+      brand:src&&src.brand?src.brand:"",
+      barcode:src&&src.barcode?src.barcode:""});
+  }
   save();
+}
+/* Κείμενο αναζήτησης για το PosoKanei: όνομα με είδος/μάρκα αν υπάρχουν,
+   αλλιώς το barcode αν υπάρχει. Μόνο τοπική αντιγραφή — τίποτα δεν στέλνεται. */
+function posoSearchText(s){
+  var match=items.find(function(p){ return norm(p.name)===norm(s.name); });
+  var variant=s.variant||(match&&match.variant)||"";
+  var brand=s.brand||(match&&match.brand)||"";
+  var barcode=s.barcode||(match&&match.barcode)||"";
+  if(!variant&&!brand&&barcode) return barcode;
+  var text=s.name, n=norm(text);
+  if(variant&&n.indexOf(norm(variant))===-1) text+=" "+variant;
+  if(brand&&norm(text).indexOf(norm(brand))===-1) text+=" "+brand;
+  return text;
+}
+function posoToast(msg){
+  toast(msg);
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(hideToast,10000);
+}
+function copyTextSync(text){
+  var ta=document.createElement("textarea");
+  ta.value=text; ta.readOnly=true;
+  ta.style.position="fixed"; ta.style.top="0"; ta.style.left="0";
+  ta.style.opacity="0"; ta.style.fontSize="16px";
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try{ ta.setSelectionRange(0,text.length); }catch(e){}
+  var ok=false;
+  try{ ok=document.execCommand("copy"); }catch(e){ ok=false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+function openPosoKaneiFor(s){
+  var text=posoSearchText(s);
+  var copiedMsg="Αντιγράφηκε: "+text+" — επικόλλησέ το στην αναζήτηση του PosoKanei";
+  var failedMsg="Δεν αντιγράφηκε. Γράψε στην αναζήτηση του PosoKanei: "+text;
+  var copyPromise=null, copiedSync=false;
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    try{ copyPromise=navigator.clipboard.writeText(text); }catch(e){ copyPromise=null; }
+  }
+  if(!copyPromise) copiedSync=copyTextSync(text);
+  var win=window.open(POSOKANEI_URL,"_blank");
+  if(win) win.opener=null;
+  if(copyPromise){
+    copyPromise.then(function(){ posoToast(copiedMsg); },function(){
+      posoToast(copyTextSync(text)?copiedMsg:failedMsg);
+    });
+  }else{
+    posoToast(copiedSync?copiedMsg:failedMsg);
+  }
 }
 function renderShopping(){
   var box=$("shopList");
@@ -1950,6 +2031,7 @@ function renderShopping(){
   box.innerHTML=shopping.map(function(s){
     return '<div class="shop-item'+(s.done?" done":"")+'">'+
       '<label><input type="checkbox" data-shop="'+s.id+'"'+(s.done?" checked":"")+'><span>'+esc(s.name)+"</span></label>"+
+      '<button type="button" class="shop-price" data-priceshop="'+s.id+'" aria-label="Σύγκριση τιμών στο PosoKanei για '+esc(s.name)+'">€ Τιμές</button>'+
       '<button type="button" class="shop-del" data-delshop="'+s.id+'" aria-label="Διαγραφή '+esc(s.name)+'">🗑️</button></div>';
   }).join("");
 }
@@ -1959,6 +2041,12 @@ $("shopList").addEventListener("change",function(e){
   if(s){ s.done=cb.checked; save(); renderShopping(); }
 });
 $("shopList").addEventListener("click",function(e){
+  var priceBtn=e.target.closest("button[data-priceshop]");
+  if(priceBtn){
+    var s=shopping.find(function(x){ return x.id===priceBtn.dataset.priceshop; });
+    if(s) openPosoKaneiFor(s);
+    return;
+  }
   var b=e.target.closest("button[data-delshop]"); if(!b) return;
   shopping=shopping.filter(function(x){ return x.id!==b.dataset.delshop; });
   save(); renderShopping();
