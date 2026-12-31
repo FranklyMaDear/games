@@ -165,6 +165,15 @@ input:focus,select:focus{border-color:var(--teal)}
 .p-actions.check .wide{grid-column:1/-1}
 .btn.spoiled{border-color:#f0c4c6;color:var(--red);background:#fff7f7}
 .example-btn{width:100%;margin-top:26px}
+.demo-bar{margin-top:14px;background:var(--orangebg);border:2px solid #f5cf9e;border-radius:18px;padding:14px}
+.demo-bar p{margin:0 0 11px;font-weight:700;color:#7a3c05}
+.demo-bar .btn{width:100%;min-height:60px;background:#fff;font-size:1.05rem}
+.reset-box{margin-top:26px;background:#fff;border:2px solid #f0c4c6;border-radius:18px;padding:15px}
+.reset-box .btn{width:100%;min-height:60px;font-size:1.05rem}
+.reset-confirm{margin-top:13px;background:var(--redbg);border:2px solid #f3b8ba;border-radius:16px;padding:14px}
+.reset-confirm p{margin:0 0 12px;font-weight:800;color:#7d1519;font-size:1.05rem}
+.reset-confirm .row2 .btn{min-height:58px}
+.btn.reset-yes{background:var(--red);border-color:var(--red);color:#fff}
 
 /* Recipes */
 .recipe{background:#fff;border:1px solid var(--line);border-radius:var(--radius);
@@ -440,6 +449,10 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,25
       <button type="button" class="chip" data-f="Κατάψυξη">Κατάψυξη</button>
       <button type="button" class="chip" data-f="Ράφι">Ράφι</button>
     </div>
+    <div class="demo-bar hidden" id="demoBar">
+      <p id="demoBarText">👀 Αυτά είναι προϊόντα παραδείγματος, για να δεις πώς δουλεύει η εφαρμογή.</p>
+      <button type="button" class="btn" id="demoClearBtn">🧹 Καθάρισε το παράδειγμα — ξεκίνα από μηδέν</button>
+    </div>
     <div id="productList"></div>
     <div class="note">
       <b>Προσοχή:</b> η ημερομηνία στη συσκευασία υπερισχύει πάντα. Τα φρέσκα/χύμα (φρούτα, λαχανικά, ψωμί φούρνου) δεν έχουν ημερομηνία λήξης — γι’ αυτά μετράμε πόσες μέρες πέρασαν από την αγορά και σου θυμίζουμε <b>ενδεικτικά</b> πότε να τα ελέγξεις. Αν κάτι μυρίζει ή φαίνεται χαλασμένο, πέταξέ το.
@@ -575,6 +588,16 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,25
     <h2>📊 Στατιστικά</h2>
     <p class="sub">Πόσα τρόφιμα σώζεις και πόσα πετάς, από τις δικές σου ενέργειες.</p>
     <div id="statsBox"></div>
+    <div class="reset-box">
+      <button type="button" class="btn danger" id="resetBtn">🗑 Ξεκίνα από την αρχή</button>
+      <div class="reset-confirm hidden" id="resetConfirm">
+        <p>Θα σβηστούν όλα τα προϊόντα σου, η λίστα για ψώνια και τα στατιστικά. Είσαι σίγουρος;</p>
+        <div class="row2">
+          <button type="button" class="btn reset-yes" id="resetYes">Ναι, σβήσε τα όλα</button>
+          <button type="button" class="btn soft" id="resetNo">Όχι, άσ’ τα</button>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ΨΩΝΙΑ -->
@@ -1802,7 +1825,7 @@ $("addForm").addEventListener("submit",function(e){
   /* Ίδιο βασικό+είδος+μάρκα = +1 στην ίδια εγγραφή.
      Διαφορετική μάρκα ή είδος = χωριστή εγγραφή. */
   var existing=entry?items.find(function(p){
-    return sameIdentity(itemIdentity(p),item)&&p.unit===item.unit&&
+    return !p.demo&&sameIdentity(itemIdentity(p),item)&&p.unit===item.unit&&
       normalizePlace(p.place)===item.place&&p.type===item.type;
   }):null;
   var merged=false;
@@ -1856,8 +1879,45 @@ $("voiceBtn").addEventListener("click",function(){
   try{ rec.start(); }catch(err){ toast("Η φωνητική εισαγωγή δεν ξεκίνησε. Γράψε το όνομα 🙂"); }
 });
 
-/* Παράδειγμα ψυγείου */
+/* Παράδειγμα ψυγείου: μπαίνει ΜΙΑ φορά μόνο. Τα demo προϊόντα έχουν demo:true,
+   οπότε καθαρίζονται όλα μαζί (και διπλά από παλιά πατήματα) χωρίς να πειραχτούν τα πραγματικά. */
+function demoCount(){ return items.filter(function(p){ return p.demo; }).length; }
+function syncExampleUI(){
+  var n=demoCount();
+  var label=n>0?"🧹 Βγάλε το παράδειγμα":"👀 Δες ένα παράδειγμα ψυγείου";
+  ["exampleBtn","emptyExample","recExample"].forEach(function(id){
+    var b=$(id); if(b) b.textContent=label;
+  });
+  $("demoBar").classList.toggle("hidden",n===0);
+  if(n>0) $("demoBarText").textContent="👀 Έχεις "+n+(n===1?" προϊόν παραδείγματος":" προϊόντα παραδείγματος")+
+    ", για να δεις πώς δουλεύει η εφαρμογή. Τα δικά σου προϊόντα δεν πειράζονται.";
+}
+function clearExample(){
+  var n=demoCount();
+  if(n===0) return;
+  items=items.filter(function(p){ return !p.demo; });
+  openPanels={};
+  save(); renderAll();
+  toast(items.length===0
+    ?"Καθαρίστηκε το παράδειγμα ✔ Τώρα βάλε τα δικά σου προϊόντα από το «Πρόσθεσε»."
+    :"Βγήκε το παράδειγμα ✔ Έμειναν μόνο τα δικά σου προϊόντα.");
+}
+$("demoClearBtn").addEventListener("click",clearExample);
+/* Ξεκίνα από την αρχή: σβήνει τα πάντα (και τυχόν παλιά demo χωρίς σήμανση) */
+$("resetBtn").addEventListener("click",function(){
+  $("resetConfirm").classList.remove("hidden");
+  $("resetConfirm").scrollIntoView({behavior:"smooth",block:"center"});
+});
+$("resetNo").addEventListener("click",function(){ $("resetConfirm").classList.add("hidden"); });
+$("resetYes").addEventListener("click",function(){
+  items=[]; shopping=[]; stats={months:{}}; weekMenu=null; openPanels={};
+  save(); saveStats(); saveMenu();
+  $("resetConfirm").classList.add("hidden");
+  renderAll(); goTab("fridge");
+  toast("Έγινε ✔ Ξεκινάς από το μηδέν. Βάλε τα δικά σου προϊόντα από το «Πρόσθεσε».");
+});
 function loadExample(){
+  if(demoCount()>0){ clearExample(); return; }
   /* [όνομα, θέση, ποσότητα, μονάδα, τύπος, αγορά πριν μέρες, λήξη σε μέρες] */
   var ex=[
     ["Κοτόπουλο","Ψυγείο",1,"κιλό","packed",0,0],["Γάλα","Ψυγείο",1,"λίτρο","packed",0,1],
@@ -1887,7 +1947,7 @@ function loadExample(){
     items.push(item);
   });
   save(); renderAll(); goTab("fridge");
-  toast("Μπήκε ένα παράδειγμα ψυγείου ✔ Δες και τις συνταγές!");
+  toast("Μπήκε ένα παράδειγμα ψυγείου ✔ Όταν τελειώσεις, πάτα «Καθάρισε το παράδειγμα» για να ξεκινήσεις με τα δικά σου.");
 }
 $("exampleBtn").addEventListener("click",loadExample);
 
@@ -3126,7 +3186,7 @@ $("manualBarcode").addEventListener("keydown",function(e){
 
 /* ---------- Εκκίνηση ---------- */
 function renderAll(){
-  renderSummary(); renderProducts(); renderRecipes(); renderShopping(); renderMenu(); renderStats();
+  renderSummary(); renderProducts(); renderRecipes(); renderShopping(); renderMenu(); renderStats(); syncExampleUI();
 }
 if(!$("bulkBuy").value) $("bulkBuy").value=todayStr(0);
 /* Παλιά δεδομένα: αρχική ποσότητα = τρέχουσα, ώστε να δουλεύει το ποσοστό.
