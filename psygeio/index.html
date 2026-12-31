@@ -408,6 +408,30 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,25
 .existing-note{margin-top:14px;background:var(--orangebg);border:2px solid #f5cf9e;color:#7a3c05;
   border-radius:16px;padding:12px 14px;font-weight:800}
 .existing-note button{margin-top:9px;width:100%}
+/* Ειδοποιήσεις λήξης */
+.notify-box{margin-top:26px;background:var(--mint);border:2px solid var(--mint2);border-radius:18px;padding:15px}
+.notify-box h3{margin-top:0}
+.notify-box p{margin:0 0 12px;color:var(--ink);font-weight:600}
+.notify-box .btn{width:100%;min-height:60px;font-size:1.08rem;margin-top:10px}
+.notify-status{margin:12px 0 0!important;color:var(--teal2)!important;font-weight:800!important}
+#expiryOverlay{position:fixed;inset:0;z-index:70;background:rgba(10,46,41,.62);
+  display:flex;align-items:center;justify-content:center;
+  padding:16px 14px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+.expiry-card{background:#fff;border-radius:24px;max-width:520px;width:100%;
+  max-height:calc(100dvh - 40px);overflow-y:auto;padding:20px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35);
+  animation:pop .3s ease}
+.expiry-card h2{margin:0 0 6px;font-size:1.45rem}
+.expiry-card>p{margin:0;color:var(--muted);font-weight:600}
+.expiry-list{list-style:none;margin:14px 0 0;padding:0}
+.expiry-list li{background:var(--redbg);border:2px solid #f3b8ba;border-radius:16px;
+  padding:11px 14px;margin-top:9px}
+.expiry-list b{display:block;font-size:1.12rem;overflow-wrap:anywhere}
+.expiry-list span{display:block;font-weight:800;color:#7d1519;margin-top:2px}
+.expiry-list li.fresh{background:var(--orangebg);border-color:#f5cf9e}
+.expiry-list li.fresh span{color:#7a3c05}
+.expiry-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.expiry-actions .btn{min-height:62px;font-size:1.08rem}
+@media (max-width:380px){.expiry-actions{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -588,6 +612,14 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,25
     <h2>📊 Στατιστικά</h2>
     <p class="sub">Πόσα τρόφιμα σώζεις και πόσα πετάς, από τις δικές σου ενέργειες.</p>
     <div id="statsBox"></div>
+    <div class="notify-box">
+      <h3>🔔 Ειδοποιήσεις για λήξεις</h3>
+      <p>Μόλις ανοίγεις την εφαρμογή, αν κάτι λήγει σήμερα, αύριο ή σε 2 μέρες — ή φρέσκο θέλει έλεγχο — θα βγαίνει μεγάλο παράθυρο προσοχής, μία φορά την ημέρα.</p>
+      <p>Για ειδοποίηση <b>πριν</b> ανοίξεις την εφαρμογή, ακόμη κι αν είναι κλειστή, βάλε τις υπενθυμίσεις στο ημερολόγιο του κινητού: θα σε ειδοποιεί στις <b>10:00 το πρωί</b>, μία μέρα πριν τη λήξη και την ημέρα της λήξης.</p>
+      <button type="button" class="btn primary" id="notifBtn">🔔 Ειδοποιήσεις κινητού</button>
+      <button type="button" class="btn" id="icsBtn">📅 Υπενθυμίσεις στο ημερολόγιο</button>
+      <p class="notify-status" id="notifStatus" role="status"></p>
+    </div>
     <div class="reset-box">
       <button type="button" class="btn danger" id="resetBtn">🗑 Ξεκίνα από την αρχή</button>
       <div class="reset-confirm hidden" id="resetConfirm">
@@ -661,6 +693,19 @@ nav{position:fixed;left:0;right:0;bottom:0;z-index:40;background:rgba(255,255,25
       </div>
     </div>
     <p class="scan-privacy">🔒 Στέλνεται μόνο ο αριθμός barcode για αναζήτηση. Τα προϊόντα σου μένουν στο κινητό σου.</p>
+  </div>
+</div>
+
+<!-- ΠΑΡΑΘΥΡΟ ΕΙΔΟΠΟΙΗΣΗΣ ΛΗΞΗΣ (μία φορά την ημέρα, μόλις ανοίγει η εφαρμογή) -->
+<div id="expiryOverlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="expiryTitle">
+  <div class="expiry-card">
+    <h2 id="expiryTitle">🔔 Προσοχή: λήγουν σύντομα</h2>
+    <p>Αυτά θέλουν προσοχή σήμερα. Μαγείρεψέ τα πρώτα, πριν χαλάσουν!</p>
+    <ul class="expiry-list" id="expiryList"></ul>
+    <div class="expiry-actions">
+      <button type="button" class="btn soft" id="expiryOkBtn">✔ Το είδα</button>
+      <button type="button" class="btn primary" id="expiryRecipesBtn">🍳 Δες συνταγές</button>
+    </div>
   </div>
 </div>
 
@@ -1912,6 +1957,10 @@ $("resetNo").addEventListener("click",function(){ $("resetConfirm").classList.ad
 $("resetYes").addEventListener("click",function(){
   items=[]; shopping=[]; stats={months:{}}; weekMenu=null; openPanels={};
   save(); saveStats(); saveMenu();
+  try{
+    localStorage.removeItem("psugeio_last_alert_date");
+    localStorage.removeItem("psugeio_last_notif_date");
+  }catch(e){}
   $("resetConfirm").classList.add("hidden");
   renderAll(); goTab("fridge");
   toast("Έγινε ✔ Ξεκινάς από το μηδέν. Βάλε τα δικά σου προϊόντα από το «Πρόσθεσε».");
@@ -3184,6 +3233,237 @@ $("manualBarcode").addEventListener("keydown",function(e){
   if(e.key==="Enter") manualBarcodeSearch();
 });
 
+/* ---------- Ειδοποιήσεις λήξης ----------
+   Χωρίς server δεν γίνεται ειδοποίηση με κλειστή εφαρμογή από την ίδια την
+   εφαρμογή. Γι' αυτό: 1) μεγάλο παράθυρο μόλις ανοίγει (μία φορά την ημέρα),
+   2) ειδοποίηση κινητού όταν ανοίγει, αν δοθεί άδεια,
+   3) υπενθυμίσεις ημερολογίου (.ics) που ειδοποιούν και με κλειστή εφαρμογή. */
+function expiryAlertItems(){
+  return items.filter(function(p){
+    if(isFresh(p)) return freshStatus(p).needCheck;
+    var d=daysLeft(p.exp);
+    return d!==null&&d<=2;
+  }).sort(function(a,b){ return urgency(a)-urgency(b); });
+}
+function expiryWhenText(p){
+  if(isFresh(p)){
+    return freshDueIn(p)<0
+      ? "🥕 Φρέσκο — μάλλον χάλασε, δες το τώρα"
+      : "🥕 Φρέσκο — θέλει έλεγχο σήμερα";
+  }
+  var d=daysLeft(p.exp);
+  if(d<0) return "⚠️ Έληξε πριν "+Math.abs(d)+(Math.abs(d)===1?" μέρα":" μέρες")+" ("+fmtDate(p.exp)+")";
+  if(d===0) return "⏰ Λήγει ΣΗΜΕΡΑ ("+fmtDate(p.exp)+")";
+  if(d===1) return "⏰ Λήγει ΑΥΡΙΟ ("+fmtDate(p.exp)+")";
+  return "⏰ Λήγει σε "+d+" μέρες ("+fmtDate(p.exp)+")";
+}
+function closeExpiryAlert(){ $("expiryOverlay").classList.add("hidden"); }
+$("expiryOkBtn").addEventListener("click",closeExpiryAlert);
+$("expiryRecipesBtn").addEventListener("click",function(){
+  closeExpiryAlert(); goTab("recipes");
+});
+$("expiryOverlay").addEventListener("click",function(e){
+  if(e.target===$("expiryOverlay")) closeExpiryAlert();
+});
+document.addEventListener("keydown",function(e){
+  if(e.key==="Escape"&&!$("expiryOverlay").classList.contains("hidden")) closeExpiryAlert();
+});
+function showExpiryAlert(list){
+  $("expiryList").innerHTML=list.map(function(p){
+    return '<li'+(isFresh(p)?' class="fresh"':"")+"><b>"+esc(p.name)+"</b><span>"+
+      esc(expiryWhenText(p))+" · "+esc(normalizePlace(p.place))+"</span></li>";
+  }).join("");
+  $("expiryOverlay").classList.remove("hidden");
+  setTimeout(function(){ $("expiryOkBtn").focus(); },60);
+}
+/* Ειδοποίηση κινητού (Notification API): δουλεύει σε εγκατεστημένη εφαρμογή
+   από την αρχική οθόνη (iOS 16.4+ / Android), όταν η εφαρμογή ανοίγει.
+   Στο iPhone η ειδοποίηση δείχνεται μόνο μέσω service worker (sw.js δίπλα
+   στο index.html), γι' αυτό τον καταχωρούμε από την εκκίνηση. */
+var swRegPromise=null;
+function registerServiceWorker(){
+  if(swRegPromise) return swRegPromise;
+  if(!("serviceWorker" in navigator)){
+    swRegPromise=Promise.resolve(null);
+    return swRegPromise;
+  }
+  swRegPromise=navigator.serviceWorker.register("sw.js")
+    .catch(function(){ return navigator.serviceWorker.register("data:application/javascript;base64,LyogzqTOvyDOqM+FzrPOtc6vzr8gzpzOv8+FIOKAlCBzZXJ2aWNlIHdvcmtlciDOvM+Mzr3OvyDOs865zrEgzrXOuc60zr/PgM6/zrnOrs+DzrXOuc+CIM66zrnOvc63z4TOv8+NLgogICDOlM61zr0gzrrPgc6xz4TOrM61zrkgzrHOvc+Ezq/Os8+BzrHPhs6xIM+EzrfPgiDPg861zrvOr860zrHPgiDOus6xzrkgzrTOtc69IM+Dz4TOrc67zr3Otc65IM+Ezq/PgM6/z4TOsSDPgM6/z4XOuM61zr3OrC4KICAgzqfPgc61zrnOrM62zrXPhM6xzrkgz47Pg8+EzrUgzrcgzrXOs866zrHPhM61z4PPhM63zrzOrc69zrcgzrXPhs6xz4HOvM6/zrPOriDPg8+Ezr8gaVBob25lICgxNi40KykgzrrOsc65IM+Dz4TOvwogICBBbmRyb2lkIM69zrEgzrzPgM6/z4HOtc6vIM69zrEgzrTOtc6vz4fOvc61zrkgzrXOuc60zr/PgM6/zq/Ot8+Dzrcgz4zPhM6xzr0gzrHOvc6/zq/Os861zrkuCiAgIM6jz4TOv869IM+GzqzOus61zrvOvyDPhM63z4IgzrXPhs6xz4HOvM6/zrPOrs+CIM6xzr3Otc6yzrHOr869zrXOuSDOvM61IM+Mzr3Ov868zrEgc3cuanMsIM60zq/PgM67zrEgz4PPhM6/IGluZGV4Lmh0bWwuICovCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiaW5zdGFsbCIsIGZ1bmN0aW9uIChldmVudCkgewogIGV2ZW50LndhaXRVbnRpbChzZWxmLnNraXBXYWl0aW5nKCkpOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigiYWN0aXZhdGUiLCBmdW5jdGlvbiAoZXZlbnQpIHsKICBldmVudC53YWl0VW50aWwoc2VsZi5jbGllbnRzLmNsYWltKCkpOwp9KTsKCnNlbGYuYWRkRXZlbnRMaXN0ZW5lcigibm90aWZpY2F0aW9uY2xpY2siLCBmdW5jdGlvbiAoZXZlbnQpIHsKICBldmVudC5ub3RpZmljYXRpb24uY2xvc2UoKTsKICB2YXIgYmFzZSA9IHNlbGYucmVnaXN0cmF0aW9uLnNjb3BlLnJlcGxhY2UoL2Fzc2V0c1wvJC8sICIiKTsKICBldmVudC53YWl0VW50aWwoCiAgICBzZWxmLmNsaWVudHMubWF0Y2hBbGwoeyB0eXBlOiAid2luZG93IiwgaW5jbHVkZVVuY29udHJvbGxlZDogdHJ1ZSB9KS50aGVuKGZ1bmN0aW9uIChsaXN0KSB7CiAgICAgIGZvciAodmFyIGkgPSAwOyBpIDwgbGlzdC5sZW5ndGg7IGkrKykgewogICAgICAgIGlmIChsaXN0W2ldLnVybC5pbmRleE9mKGJhc2UpID09PSAwICYmICJmb2N1cyIgaW4gbGlzdFtpXSkgewogICAgICAgICAgcmV0dXJuIGxpc3RbaV0uZm9jdXMoKTsKICAgICAgICB9CiAgICAgIH0KICAgICAgaWYgKHNlbGYuY2xpZW50cy5vcGVuV2luZG93KSByZXR1cm4gc2VsZi5jbGllbnRzLm9wZW5XaW5kb3coYmFzZSk7CiAgICB9KQogICk7Cn0pOwo="); })
+    .then(function(reg){ return reg||null; })
+    .catch(function(){ return null; });
+  return swRegPromise;
+}
+function sendPhoneNotification(title,body,tag){
+  if(!("Notification" in window)||Notification.permission!=="granted"){
+    return Promise.resolve(false);
+  }
+  var opts={body:body,icon:"icon-192.png",badge:"icon-192.png",
+    tag:tag||"psugeio-likseis",lang:"el"};
+  function direct(){
+    try{
+      var n=new Notification(title,opts);
+      n.onclick=function(){ try{ window.focus(); }catch(e){} n.close(); };
+      return true;
+    }catch(e){ return false; }
+  }
+  return registerServiceWorker().then(function(reg){
+    if(reg&&reg.showNotification){
+      return reg.showNotification(title,opts).then(function(){ return true; });
+    }
+    return direct();
+  }).catch(function(){ return direct(); });
+}
+function updateNotifStatus(msg){
+  var el=$("notifStatus");
+  if(msg){ el.textContent=msg; return; }
+  if(!("Notification" in window)){
+    el.textContent="📱 Οι ειδοποιήσεις κινητού δεν υποστηρίζονται εδώ. Στο iPhone άνοιξε την εφαρμογή από την αρχική οθόνη (όχι από το Safari) και ξαναπάτα «Ειδοποιήσεις κινητού». Για σίγουρη υπενθύμιση με κλειστή εφαρμογή, πάτα «Υπενθυμίσεις στο ημερολόγιο».";
+  }else if(Notification.permission==="granted"){
+    el.textContent="✅ Οι ειδοποιήσεις κινητού είναι ανοιχτές. Όταν ανοίγεις την εφαρμογή και κάτι λήγει σήμερα ή αύριο, θα έρχεται και ειδοποίηση στο κινητό (μία φορά την ημέρα).";
+  }else if(Notification.permission==="denied"){
+    el.textContent="⛔ Οι ειδοποιήσεις είναι κλειστές για αυτή την εφαρμογή. Άνοιξέ τες από τις Ρυθμίσεις του κινητού, αλλιώς βάλε τις υπενθυμίσεις στο ημερολόγιο.";
+  }else{
+    el.textContent="Πάτα «Ειδοποιήσεις κινητού» και δώσε άδεια, για να έρχεται ειδοποίηση όταν ανοίγεις την εφαρμογή και κάτι λήγει σήμερα ή αύριο.";
+  }
+}
+$("notifBtn").addEventListener("click",function(){
+  if(!("Notification" in window)){
+    updateNotifStatus();
+    toast("Δεν υποστηρίζονται εδώ 📱 Άνοιξε την εφαρμογή από την αρχική οθόνη ή βάλε υπενθυμίσεις στο ημερολόγιο.");
+    return;
+  }
+  if(Notification.permission==="denied"){
+    updateNotifStatus();
+    toast("Οι ειδοποιήσεις είναι κλειστές ⛔ Άνοιξέ τες από τις Ρυθμίσεις του κινητού.");
+    return;
+  }
+  function granted(){
+    updateNotifStatus();
+    sendPhoneNotification("🔔 Το Ψυγείο Μου",
+      "Οι ειδοποιήσεις δουλεύουν! Όταν ανοίγεις την εφαρμογή και κάτι λήγει σήμερα ή αύριο, θα σε ειδοποιώ εδώ.",
+      "psugeio-dokimi").then(function(ok){
+        toast(ok
+          ? "Έτοιμο ✔ Σου έστειλα δοκιμαστική ειδοποίηση."
+          : "Δόθηκε η άδεια, αλλά το κινητό δεν έδειξε ειδοποίηση. Για σίγουρα, βάλε και τις υπενθυμίσεις στο ημερολόγιο 📅");
+      });
+  }
+  if(Notification.permission==="granted"){ granted(); return; }
+  var done=false;
+  function onResult(result){
+    if(done) return; done=true;
+    if(result==="granted"||Notification.permission==="granted") granted();
+    else{
+      updateNotifStatus();
+      toast("Δεν δόθηκε άδεια. Το παράθυρο προσοχής θα βγαίνει κανονικά όταν ανοίγεις την εφαρμογή, και μπορείς να βάλεις υπενθυμίσεις στο ημερολόγιο 📅");
+    }
+  }
+  try{
+    var req=Notification.requestPermission(onResult);
+    if(req&&req.then) req.then(onResult).catch(function(){ onResult(Notification.permission); });
+  }catch(e){ onResult(Notification.permission); }
+});
+/* Έλεγχος λήξεων: μόλις ανοίγει η εφαρμογή, όταν ξαναγυρίζεις σε αυτήν
+   και κάθε μισή ώρα όσο μένει ανοιχτή. Παράθυρο και ειδοποίηση κινητού
+   βγαίνουν το πολύ μία φορά την ημέρα το καθένα. */
+function checkExpiryAlerts(){
+  var today=todayStr(0), lastAlert="", lastNotif="";
+  try{ lastAlert=localStorage.getItem("psugeio_last_alert_date")||""; }catch(e){}
+  try{ lastNotif=localStorage.getItem("psugeio_last_notif_date")||""; }catch(e){}
+  var list=expiryAlertItems();
+  if(list.length&&lastAlert!==today){
+    try{ localStorage.setItem("psugeio_last_alert_date",today); }catch(e){}
+    showExpiryAlert(list);
+  }
+  var urgent=items.filter(function(p){
+    if(isFresh(p)) return false;
+    var d=daysLeft(p.exp);
+    return d!==null&&d<=1;
+  }).sort(function(a,b){ return daysLeft(a.exp)-daysLeft(b.exp); });
+  if(urgent.length&&lastNotif!==today&&
+     "Notification" in window&&Notification.permission==="granted"){
+    try{ localStorage.setItem("psugeio_last_notif_date",today); }catch(e){}
+    sendPhoneNotification("🔔 Προσοχή: λήγουν σύντομα",
+      urgent.map(function(p){ return p.name+" — "+expiryWhenText(p).replace(/^[⏰⚠️]\s*/,""); }).join("\n"),
+      "psugeio-likseis");
+  }
+}
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden) checkExpiryAlerts();
+});
+setInterval(checkExpiryAlerts,30*60*1000);
+/* Υπενθυμίσεις ημερολογίου (.ics): μία μέρα πριν τη λήξη και την ημέρα
+   της λήξης, στις 10:00. Το ημερολόγιο του κινητού ειδοποιεί ακόμα κι
+   αν η εφαρμογή είναι κλειστή. */
+function shiftDateStr(s,offset){
+  var d=new Date(s+"T00:00:00");
+  d.setDate(d.getDate()+(offset||0));
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function icsEscape(s){
+  return (s||"").toString().replace(/\\/g,"\\\\").replace(/;/g,"\\;")
+    .replace(/,/g,"\\,").replace(/\r?\n/g,"\\n");
+}
+function icsFold(line){
+  /* Οι γραμμές .ics δεν πρέπει να ξεπερνούν τα 75 bytes (μετράμε UTF-8). */
+  var out=[],cur="",bytes=0;
+  Array.from(line).forEach(function(ch){
+    var b=ch.codePointAt(0)<128?1:ch.codePointAt(0)<2048?2:ch.codePointAt(0)<65536?3:4;
+    if(bytes+b>73){ out.push(cur); cur=" "+ch; bytes=1+b; }
+    else{ cur+=ch; bytes+=b; }
+  });
+  out.push(cur);
+  return out.join("\r\n");
+}
+function buildIcs(products){
+  var stamp=new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z";
+  var lines=["BEGIN:VCALENDAR","VERSION:2.0",
+    "PRODID:-//To Psugeio Mou//Ypenthymiseis Likseon//EL",
+    "CALSCALE:GREGORIAN","METHOD:PUBLISH"];
+  products.forEach(function(p){
+    [-1,0].forEach(function(off){
+      var day=shiftDateStr(p.exp,off);
+      var when=off===-1
+        ? "Λήγει αύριο ("+fmtDate(p.exp)+"). Μαγείρεψέ το σήμερα!"
+        : "Λήγει σήμερα ("+fmtDate(p.exp)+"). Μαγείρεψέ το τώρα!";
+      lines.push("BEGIN:VEVENT");
+      lines.push("UID:psugeio-"+(p.id||uid())+(off===-1?"-prin":"-liksi")+"@to-psugeio-mou");
+      lines.push("DTSTAMP:"+stamp);
+      lines.push("DTSTART:"+day.replace(/-/g,"")+"T100000");
+      lines.push("DTEND:"+day.replace(/-/g,"")+"T103000");
+      lines.push("SUMMARY:"+icsEscape("🔔 Λήγει: "+p.name));
+      lines.push("DESCRIPTION:"+icsEscape(when+" Βρίσκεται: "+normalizePlace(p.place)+
+        ". Άνοιξε «Το Ψυγείο Μου» για συνταγές."));
+      lines.push("BEGIN:VALARM");
+      lines.push("TRIGGER:-PT0M");
+      lines.push("ACTION:DISPLAY");
+      lines.push("DESCRIPTION:"+icsEscape("🔔 Λήγει: "+p.name));
+      lines.push("END:VALARM");
+      lines.push("END:VEVENT");
+    });
+  });
+  lines.push("END:VCALENDAR");
+  return lines.map(icsFold).join("\r\n")+"\r\n";
+}
+$("icsBtn").addEventListener("click",function(){
+  var products=items.filter(function(p){
+    return !isFresh(p)&&p.exp&&daysLeft(p.exp)!==null&&daysLeft(p.exp)>=0;
+  }).sort(function(a,b){ return daysLeft(a.exp)-daysLeft(b.exp); });
+  if(!products.length){
+    toast("Δεν υπάρχουν προϊόντα με ημερομηνία λήξης από σήμερα και μετά 📅 Βάλε πρώτα συσκευασμένα προϊόντα με λήξη.");
+    return;
+  }
+  var blob=new Blob([buildIcs(products)],{type:"text/calendar;charset=utf-8"});
+  var url=URL.createObjectURL(blob);
+  var a=document.createElement("a");
+  a.href=url;
+  a.download="ypenthymiseis-likseon.ics";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); },4000);
+  toast("Κατέβηκε αρχείο με "+(products.length*2)+" υπενθυμίσεις 📅 Άνοιξέ το και πάτα «Προσθήκη» στο ημερολόγιο. Όταν βάλεις νέα προϊόντα, ξαναπάτα το κουμπί για ενημέρωση.");
+});
+
 /* ---------- Εκκίνηση ---------- */
 function renderAll(){
   renderSummary(); renderProducts(); renderRecipes(); renderShopping(); renderMenu(); renderStats(); syncExampleUI();
@@ -3200,6 +3480,9 @@ items.forEach(function(p){
 if(placesMigrated) save();
 renderBulk();
 renderAll();
+registerServiceWorker();
+updateNotifStatus();
+checkExpiryAlerts();
 </script>
 </body>
 </html>
