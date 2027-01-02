@@ -277,15 +277,20 @@ document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if
 let toastT=null;
 function toast(t){const el=$('toast');el.textContent=t;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3000)}
 function vibrate(p){try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}}
-let AC=null,master=null,musicMode=null,musicTimer=null,musicStep=0,greekVoice=null;
+let AC=null,master=null,musicMode=null,musicTimer=null,musicStep=0,greekVoice=null,ambientTimer=null,heartbeatTimer=null,voteBusy=false;
 function ensureAudio(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();
  if(!master){master=AC.createGain();master.gain.value=.9;const comp=AC.createDynamicsCompressor();master.connect(comp);comp.connect(AC.destination)}}catch(e){}}
 function pickVoice(){try{const vs=speechSynthesis.getVoices();greekVoice=vs.find(v=>/^el/i.test(v.lang))||vs.find(v=>/greek|ελλην/i.test(v.name))||null}catch(e){}}
 if('speechSynthesis' in window){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
-function speak(text){if(!narrOn||!('speechSynthesis' in window))return;try{pickVoice();speechSynthesis.cancel();
- const u=new SpeechSynthesisUtterance(text);u.lang='el-GR';if(greekVoice)u.voice=greekVoice;u.rate=.95;u.pitch=.85;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
+function cleanSpeech(text){return String(text||'')
+ .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2300}-\u{23FF}\u{2B00}-\u{2BFF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}\u{00A9}\u{00AE}\u{2122}\u{2190}-\u{21FF}\u{2900}-\u{297F}\u{25A0}-\u{25FF}\u{203C}\u{2049}\u{3030}\u{303D}\u{3297}\u{3299}]/gu,' ')
+ .replace(/&/g,' και ').replace(/\//g,' ').replace(/[·—–]/g,', ').replace(/…/g,'.')
+ .replace(/\s+/g,' ').replace(/\s+([.,!?;:])/g,'$1').trim()}
+function speak(text,queue){const clean=cleanSpeech(text);if(!clean||!narrOn||!('speechSynthesis' in window))return;try{pickVoice();if(!queue)speechSynthesis.cancel();
+ const u=new SpeechSynthesisUtterance(clean);u.lang='el-GR';if(greekVoice)u.voice=greekVoice;u.rate=.95;u.pitch=.85;u.volume=1;speechSynthesis.speak(u)}catch(e){}}
 function toggleNarration(){narrOn=!narrOn;localStorage.setItem('palermoNarration',narrOn?'1':'0');
- document.querySelectorAll('.narr-label').forEach(b=>b.textContent=narrOn?'🎙️ Αφήγηση':'🔇 Αφήγηση');
+ document.addEventListener('pointerdown',e=>{if(e.target.closest('button,a'))clickSound()});
+document.querySelectorAll('.narr-label').forEach(b=>b.textContent=narrOn?'🎙️ Αφήγηση':'🔇 Αφήγηση');
  if(!narrOn&&'speechSynthesis' in window)speechSynthesis.cancel();
  toast(narrOn?'Αφήγηση ανοιχτή':'Αφήγηση κλειστή');if(narrOn)speak('Η αφήγηση είναι ανοιχτή. Καλώς ήρθατε στο Παλέρμο.')}
 function osc(type,f0,f1,t0,dur,vol,dest){const o=AC.createOscillator(),g=AC.createGain();o.type=type;
@@ -315,7 +320,51 @@ function voteSound(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.c
  [0,.14,.28].forEach(o=>{noiseBurst(t+o,.06,.12,2600);osc('square',740,520,t+o,.07,.035)})}
 function revealSound(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime;
  osc('triangle',220,220,t,.7,.14);osc('triangle',261.6,261.6,t+.16,.7,.14);osc('triangle',311.1,311.1,t+.32,1,.16);drumHit()}
-function stopMusic(){clearInterval(musicTimer);musicTimer=null;musicMode=null}
+
+function noiseFiltered(t0,dur,vol,type,freq,q){const len=Math.max(1,AC.sampleRate*dur),buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);
+ for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+ const src=AC.createBufferSource();src.buffer=buf;const f=AC.createBiquadFilter();f.type=type;f.frequency.value=freq;f.Q.value=q||1;
+ const g=AC.createGain();g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.03);g.gain.exponentialRampToValueAtTime(.0008,t0+dur);
+ src.connect(f);f.connect(g);g.connect(master);src.start(t0);src.stop(t0+dur+.05)}
+function clickSound(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime;
+ noiseFiltered(t,.05,.05,'highpass',1800,1);osc('sine',620,480,t,.06,.025)}
+function footsteps(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime+.1;
+ [0,.42,.84,1.26].forEach((o,i)=>{noiseFiltered(t+o,.16,.10,'lowpass',320,1);osc('sine',82,48,t+o,.18,.10)})}
+function doorCreak(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime+.15;
+ const o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();
+ o.type='sawtooth';f.type='bandpass';f.Q.value=9;
+ o.frequency.setValueAtTime(180,t);o.frequency.linearRampToValueAtTime(310,t+.55);o.frequency.linearRampToValueAtTime(240,t+1.05);
+ f.frequency.setValueAtTime(700,t);f.frequency.linearRampToValueAtTime(1250,t+.55);f.frequency.linearRampToValueAtTime(850,t+1.05);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.035,t+.2);g.gain.exponentialRampToValueAtTime(.0008,t+1.1);
+ o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+1.15)}
+function heartbeatOnce(){if(!soundOn||!AC)return;const t=AC.currentTime;
+ osc('sine',64,42,t,.22,.20);osc('sine',58,40,t+.28,.20,.15)}
+function startHeartbeat(){stopHeartbeat();if(!soundOn)return;ensureAudio();if(!AC)return;heartbeatOnce();heartbeatTimer=setInterval(heartbeatOnce,1150)}
+function stopHeartbeat(){clearInterval(heartbeatTimer);heartbeatTimer=null}
+function knifeSound(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime;
+ noiseFiltered(t,.28,.10,'highpass',2600,1);noiseFiltered(t+.16,.18,.07,'bandpass',3400,4);osc('sine',190,70,t+.2,.35,.08)}
+function ecgBeep(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime;
+ [0,.55].forEach(o=>osc('sine',880,880,t+o,.11,.045))}
+function siren(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime;
+ [660,880,660,880].forEach((f,i)=>osc('triangle',f,f,t+i*.22,.20,.035))}
+function owl(){if(!soundOn||!AC)return;const t=AC.currentTime;
+ [0,.55].forEach((o,i)=>{const oo=osc('sine',392,349,t+o,i?.5:.38,.035)})}
+function crickets(){if(!soundOn||!AC)return;const t=AC.currentTime;
+ for(let i=0;i<7;i++)osc('sine',4300,4300,t+i*.09,.045,.008)}
+function birds(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime+.1;
+ [[2400,3200,0],[2900,2300,.28],[2600,3500,.55]].forEach(a=>osc('sine',a[0],a[1],t+a[2],.18,.025))}
+function drumroll(dur){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime;dur=dur||.9;
+ for(let i=0;i<16;i++){const at=t+dur*Math.pow(i/16,1.6);noiseFiltered(at,.05,.05+i*.004,'bandpass',900,1)}
+ osc('sine',110,48,t+dur,.7,.28)}
+function applause(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime+.15;
+ for(let i=0;i<42;i++)noiseFiltered(t+Math.random()*1.6,.07,.035,'bandpass',1400+Math.random()*1200,1)}
+function darkLaugh(){if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime+.2;
+ [0,.34,.68,1.05].forEach((o,i)=>{const f=196-i*18;osc('sawtooth',f,f*.82,t+o,.26,.045);osc('triangle',f/2,f*.41,t+o,.26,.05)})}
+function stopAmbient(){clearInterval(ambientTimer);ambientTimer=null}
+function startAmbient(mode){stopAmbient();if(!soundOn)return;
+ if(mode==='night'){let n=0;crickets();ambientTimer=setInterval(()=>{if(musicMode!=='night')return;crickets();if(++n%5===0)owl()},2800)}
+ else{ambientTimer=setInterval(()=>{if(musicMode==='day'&&Math.random()<.6)birds()},5200)}}
+function stopMusic(){clearInterval(musicTimer);musicTimer=null;musicMode=null;stopAmbient();stopHeartbeat()}
 function startMusic(mode){if(!soundOn){stopMusic();return}ensureAudio();if(!AC)return;
  if(musicMode===mode&&musicTimer)return;stopMusic();musicMode=mode;musicStep=0;
  const nightNotes=[110,130.81,98,146.83,110,164.81,98,123.47],dayNotes=[261.63,329.63,392,329.63,293.66,349.23,440,349.23];
@@ -325,16 +374,16 @@ function startMusic(mode){if(!soundOn){stopMusic();return}ensureAudio();if(!AC)r
    if(musicStep%4===0){osc('sine',220,220,t,5,.018);osc('sine',261.63,261.63,t,5,.014);osc('sine',329.63,329.63,t,5,.011)}}
   else{const f=dayNotes[musicStep%dayNotes.length];osc('sine',f,f,t,1.9,.028);osc('triangle',f/2,f/2,t,1.9,.02)}
   musicStep++};
- play();musicTimer=setInterval(play,mode==='night'?2400:1900)}
-function sndNight(){howl();startMusic('night')}
-function sndDay(){bell();startMusic('day')}
+ play();musicTimer=setInterval(play,mode==='night'?2400:1900);startAmbient(mode)}
+function sndNight(){footsteps();doorCreak();setTimeout(howl,450);startMusic('night')}
+function sndDay(){stopHeartbeat();bell();birds();startMusic('day')}
 function sndEnd(){stopMusic();if(!soundOn)return;ensureAudio();if(!AC)return;const t=AC.currentTime;
  [523.25,659.25,783.99,1046.5].forEach((f,i)=>{osc('triangle',f,f,t+i*.24,1.1,.16);osc('sine',f/2,f/2,t+i*.24,1.1,.07)});
  noiseBurst(t+.95,.5,.05,5000)}
 function toggleSound(){soundOn=!soundOn;localStorage.setItem('palermoSound',soundOn?'1':'0');
  document.querySelectorAll('.snd-label').forEach(b=>b.textContent=soundOn?'🔊 Ήχος':'🔇 Σίγαση');
  if(!soundOn)stopMusic();toast(soundOn?'Ήχος και μουσική ανοιχτά':'Ήχος και μουσική κλειστά');
- if(soundOn){ensureAudio();bell()}}
+ if(soundOn){ensureAudio();clickSound()}}
 function watchAd(){const b=$('btn-ad');b.disabled=true;const old=b.textContent;b.textContent='Φορτώνει…';const reset=()=>{b.disabled=false;b.textContent=old};
  try{if(typeof show_11108267==='function'){show_11108267('pop').then(()=>{toast('Ευχαριστούμε για τη στήριξη! 💜');reset()}).catch(()=>{toast('Η διαφήμιση δεν είναι διαθέσιμη τώρα');reset()})}
  else{toast('Η διαφήμιση φορτώνει, δοκίμασε σε λίγο');reset()}}catch(e){toast('Κάτι πήγε στραβά');reset()}}
@@ -371,7 +420,7 @@ function changeCount(d){
  renderSetup();
 }
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function startGame(){ensureAudio();startMusic('day');speak('Το παιχνίδι ξεκινά. Μοιράζουμε τους ρόλους. Κανείς δεν πρέπει να δει τον ρόλο του άλλου.');
+function startGame(){ensureAudio();startMusic('day');
  const d=baseDist(count),roles=[];
  for(let i=0;i<d.killer;i++)roles.push('killer');
  roles.push('police','doctor');
@@ -380,12 +429,13 @@ function startGame(){ensureAudio();startMusic('day');speak('Το παιχνίδ�
  shuffle(roles);
  players=roles.map((r,i)=>({name:(names[i]&&names[i].trim())||('Παίκτης '+(i+1)),role:r,alive:true}));
  nightNum=1;lastSaved=null;revealIdx=0;pendingEnd=null;murdersStopped=false;vestUsed=false;madnessWin=null;
+ speak('Το παιχνίδι ξεκινά. Παίζουν: '+players.map(p=>p.name).join(', ')+'. Μοιράζουμε τους ρόλους. Κανείς δεν πρέπει να δει τον ρόλο του άλλου.');
  showReveal();
 }
 function showReveal(){
  show('scr-reveal');const p=players[revealIdx];
- speak(revealIdx===0?'Δώσε το κινητό στον '+p.name+'. Μόνο αυτός να κοιτάει την οθόνη.':'Τώρα ο '+p.name+'.');
- $('reveal-who').textContent='Δώσε το κινητό στον/στην '+p.name;
+ speak('Δώσε το κινητό: '+p.name+'. Μόνο αυτό το άτομο να κοιτάει την οθόνη.',revealIdx===0);
+ $('reveal-who').textContent='Δώσε το κινητό: '+p.name;
  $('role-emoji').textContent='❓';$('role-name').textContent='Κρυφός ρόλος';$('role-desc').textContent='Κράτα πατημένο το χρυσό κουμπί.';
  const nx=$('reveal-next');nx.disabled=true;nx.style.opacity=.45;
  nx.textContent=revealIdx===players.length-1?'Το είδα, ξεκινάμε!':'Το είδα, κρύψε το';
@@ -438,18 +488,18 @@ function processDeaths(done){
 }
 function showKamikaze(p,cb){
  show('scr-kamikaze');kamikazeSel=null;
- $('kamikaze-text').textContent='Ο/Η '+p.name+' ήταν το Καμικάζι! Διαλέγει έναν παίκτη να πάρει μαζί του.';
+ $('kamikaze-text').textContent=p.name+' ήταν το Καμικάζι! Διαλέγει έναν παίκτη να πάρει μαζί του.';
  const list=$('kamikaze-list');list.innerHTML='';
  alive().forEach(x=>{const b=document.createElement('button');b.className='pick';b.textContent=x.name;
   b.onclick=()=>{kamikazeSel=x;list.querySelectorAll('.pick').forEach(y=>y.classList.remove('sel'));b.classList.add('sel');
    const nx=$('kamikaze-next');nx.disabled=false;nx.style.opacity=1};
   list.appendChild(b)});
  const nx=$('kamikaze-next');nx.disabled=true;nx.style.opacity=.45;
- nx.onclick=()=>{if(kamikazeSel)deathQueue.push({p:kamikazeSel,cause:'kamikaze'});cb()};
- vibrate([200,100,200]);drumHit();speak('Καμικάζι! Ο '+p.name+' διαλέγει ποιον θα πάρει μαζί του.');
+ nx.onclick=()=>{knifeSound();if(kamikazeSel)deathQueue.push({p:kamikazeSel,cause:'kamikaze'});cb()};
+ vibrate([200,100,200]);drumHit();speak('Καμικάζι! '+p.name+' διαλέγει ποιον θα πάρει μαζί του.');
 }
 function deathText(log){
- return log.map(p=>'Ο/Η '+p.name+' βγήκε, ήταν '+ROLE[p.role].emoji+' '+ROLE[p.role].name+'.').join(' ');
+ return log.map(p=>'Εκτός παιχνιδιού: '+p.name+'. Ήταν '+ROLE[p.role].name+'.').join(' ');
 }
 
 function startNight(){
@@ -482,13 +532,15 @@ function nightStep(i){
   list.appendChild(b)});
  const nx=$('night-next');nx.disabled=true;nx.style.opacity=.45;
  nx.textContent=st.role==='police'?'Έλεγχος':'Επιβεβαίωση';
- tone(330,.6);
+ tone(330,.6);stopHeartbeat();
+ if(st.role==='killer')startHeartbeat();else if(st.role==='doctor')ecgBeep();else siren();
  speak(st.role==='killer'?'Δολοφόνοι, ανοίξτε τα μάτια και διαλέξτε το θύμα σας.':st.role==='doctor'?'Δολοφόνοι, κλείστε τα μάτια. Γιατρέ, άνοιξε τα μάτια. Ποιον θα σώσεις απόψε;':'Γιατρέ, κλείσε τα μάτια. Αστυνομικέ, άνοιξε τα μάτια. Ποιον θα ελέγξεις;');
  if(fake)fakeTimer=setTimeout(()=>{nightSel=null;confirmNight(true)},9000);
 }
 function confirmNight(fake){
- clearTimeout(fakeTimer);
+ clearTimeout(fakeTimer);stopHeartbeat();
  const st=STEPS[stepIdx];
+ if(!fake){if(st.role==='killer')knifeSound();else if(st.role==='doctor')ecgBeep();else siren()}
  if(st.role==='killer')victim=fake?null:nightSel;
  if(st.role==='doctor'){saved=fake?null:nightSel;lastSaved=saved}
  if(st.role==='police'&&!fake&&nightSel&&$('night-check').style.display==='none'){
@@ -551,7 +603,8 @@ function goVote(){
  alive().forEach((p,i)=>mkRow('p'+players.indexOf(p),p.name));
  mkRow('none','🚫 Κανείς');
 }
-function confirmVote(){revealSound();
+function confirmVote(){if(voteBusy)return;voteBusy=true;drumroll(.9);setTimeout(()=>{voteBusy=false;revealSound();doConfirmVote()},950)}
+function doConfirmVote(){
  const entries=Object.entries(votes).filter(([,v])=>v>0);
  const maxV=entries.length?Math.max(...entries.map(([,v])=>v)):0;
  const top=entries.filter(([,v])=>v===maxV);
@@ -567,8 +620,8 @@ function confirmVote(){revealSound();
   show('scr-result');
   $('result-emoji').textContent=ROLE[p.role].emoji;
   $('result-title').textContent='Η πόλη αποφάσισε';
-  $('result-text').textContent=deathText(log);
-  speak('Η πόλη αποφάσισε. '+deathText(log));
+  $('result-text').textContent='Η πόλη έδιωξε: '+p.name+'. Ήταν '+ROLE[p.role].name+'.'+(log.length>1?' '+deathText(log.slice(1)):'');
+  speak($('result-text').textContent);
   pendingEnd=checkWin();
  });
 }
@@ -577,13 +630,15 @@ function afterResult(){
  nightNum++;startNight();
 }
 function showEnd(w){
- stopTimer();show('scr-end');sndEnd();vibrate([200,100,200,100,400]);
+ stopTimer();stopHeartbeat();show('scr-end');sndEnd();if(w==='citizens')applause();else if(w==='killers'){darkLaugh();setTimeout(bell,900)}else darkLaugh();vibrate([200,100,200,100,400]);
  if(w==='citizens'){$('end-emoji').textContent='🏆';$('end-title').textContent='Κέρδισαν οι πολίτες!';
   $('end-text').textContent='Όλοι οι δολοφόνοι βγήκαν. Η πόλη κοιμάται ήσυχη απόψε.'}
  else if(w==='madness'){$('end-emoji').textContent='🤪';$('end-title').textContent='Κέρδισε η Τρέλα!';
-  $('end-text').textContent='Ο/Η '+(madnessWin?madnessWin.name:'')+' σας κορόιδεψε όλους και βγήκε με ψηφοφορία.'}
+  $('end-text').textContent=(madnessWin?madnessWin.name:'')+' σας κορόιδεψε όλους και βγήκε με ψηφοφορία.'}
  else{$('end-emoji').textContent='🔪';$('end-title').textContent='Κέρδισαν οι δολοφόνοι!';
   $('end-text').textContent='Οι δολοφόνοι έγιναν ίσοι με τους υπόλοιπους. Το Παλέρμο έπεσε.'}
+ const winners=w==='citizens'?alive().filter(p=>p.role!=='killer'):w==='killers'?alive().filter(p=>p.role==='killer'):madnessWin?[madnessWin]:[];
+ if(winners.length)$('end-text').textContent+=' Νικητές: '+winners.map(p=>p.name).join(', ')+'.';
  speak($('end-title').textContent+' '+$('end-text').textContent);
  const list=$('end-list');list.innerHTML='';
  players.forEach(p=>{const d=document.createElement('div');d.className='pick';d.style.cursor='default';
